@@ -150,6 +150,7 @@ For the database on this PC (Docker), register a second server: Host `localhost`
 
 ```bash
 cd /opt/focacceria
+export IMAGE_TAG=$(cat deployed-version)                # the live version (needed by every compose command)
 docker compose -f docker-compose.prod.yml ps            # what runs
 docker compose -f docker-compose.prod.yml logs -f backend   # what the app does
 cat deployed-version                                    # which commit is live
