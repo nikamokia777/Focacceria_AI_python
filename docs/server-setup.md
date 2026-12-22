@@ -69,8 +69,8 @@ Paste your local `.env` (the same values as the Cloudflare secrets), then add or
 
 ```
 IMAGE_REPO=ghcr.io/nikamokia777/focacceria_ai_python
-SITE_ADDRESS=app.example.ge
-PUBLIC_URL=https://app.example.ge
+SITE_ADDRESS=foca.ge, www.foca.ge
+PUBLIC_URL=https://foca.ge
 POSTGRES_PASSWORD=<a long new password, used only here>
 RUN_JOBS=false
 ```

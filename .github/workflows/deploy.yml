@@ -63,7 +63,7 @@ jobs:
           "
       - name: The site answers
         run: |
-          site=$(ssh -i ~/.ssh/id_deploy "$USER@$HOST" "grep -E '^SITE_ADDRESS=' /opt/focacceria/.env | cut -d= -f2")
+          site=$(ssh -i ~/.ssh/id_deploy "$USER@$HOST" "grep -E '^SITE_ADDRESS=' /opt/focacceria/.env | cut -d= -f2 | cut -d, -f1 | tr -d ' '")  # the first address
           for i in 1 2 3 4 5 6; do curl -fsS "https://$site/api/health" && exit 0; sleep 10; done
           echo "The site did not answer on https://$site/api/health" && exit 1
       - name: Summary
