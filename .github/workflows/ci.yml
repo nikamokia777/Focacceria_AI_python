@@ -46,6 +46,7 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build and push
         run: |
+          docker buildx create --use --driver docker-container  # this builder can keep a build cache in ghcr.io
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           for part in backend frontend; do
             file=Dockerfile; [ "$part" = frontend ] && file=frontend/Dockerfile
