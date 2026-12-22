@@ -1,0 +1,4 @@
+# files keep Linux line endings (the server and the containers are Linux)
+* text=auto eol=lf
+*.png binary
+*.ttf binary
