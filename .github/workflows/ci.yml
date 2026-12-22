@@ -1,0 +1,60 @@
+# On every push and pull request: check the code and run the tests.
+# On the main branch, after the tests pass: build the two images (backend, frontend) and put them in GitHub's
+# image store (ghcr.io), tagged with the commit. Nothing goes to the server here: that is deploy.yml, after Approve.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen
+      - name: Code checks (ruff)
+        run: uvx ruff@0.17.8 check app tests
+      - name: Tests (the JavaScript comparisons use the runner's Node)
+        run: uv run pytest -q -p no:cacheprovider
+      - name: Web pages parse
+        run: for f in web/*.js web/dashboard/*.js; do node --check "$f"; done
+
+  images:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for part in backend frontend; do
+            file=Dockerfile; [ "$part" = frontend ] && file=frontend/Dockerfile
+            docker buildx build --push -f "$file" \
+              --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+              --cache-from "type=registry,ref=$repo-$part:cache" \
+              --cache-to "type=registry,ref=$repo-$part:cache,mode=max" \
+              -t "$repo-$part:${GITHUB_SHA}" -t "$repo-$part:main" .
+          done
+      - name: What to approve
+        run: |
+          echo "Images ready for ${GITHUB_SHA::7}. To put them on the server, open Actions → Deploy → Run workflow." >> "$GITHUB_STEP_SUMMARY"

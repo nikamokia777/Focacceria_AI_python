@@ -1,0 +1,13 @@
+# secrets and local data — never commit these
+.env
+*.db
+# Python / tools
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+backups/
+*.dump
+.env.*
+!.env.example

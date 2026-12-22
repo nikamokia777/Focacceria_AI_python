@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Focacceria</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#dccdb7">
+  <script>
+    // Telegram links open /#history or /#mistakes — send those straight to PriceCheck.
+    if (location.hash && location.hash !== "#") location.replace("/pricecheck" + location.hash);
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/dashboard/app.css">
+  <link rel="stylesheet" href="/theme.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+  <script src="/motion.js" defer></script>
+  <script src="/dashboard/invoices.js" defer></script>
+  <script src="/dashboard/salaries.js" defer></script>
+  <script src="/tasks-side.js" defer></script>
+  <script src="/dashboard/app.js" defer></script>
+</head>
+<body class="dash" data-page="main">
+  <section id="login" class="login" hidden>
+    <form id="loginForm" class="login-card">
+      <h1 data-t="app_name">Focacceria</h1>
+      <label>
+        <span data-t="password">Password</span>
+        <input type="password" id="loginPass" autocomplete="current-password" required>
+      </label>
+      <p id="loginErr" class="err" hidden></p>
+      <button type="submit" class="btn primary" data-t="login">Log in</button>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header class="bar">
+      <div class="bar-row">
+        <a class="brand" href="/">Focacceria</a>
+        <div class="bar-r">
+          <button class="btn ghost" id="langBtn" type="button">EN</button>
+          <button class="btn ghost" id="logoutBtn" type="button" data-t="logout">Log out</button>
+        </div>
+      </div>
+    </header>
+    <nav class="switch"><a href="/" aria-current="page"><span data-t="main">Main</span></a><a href="/dashboard/"><span data-t="dashboard">Dashboard</span></a><a href="/pricecheck">PriceCheck</a></nav>
+    <main id="view" class="view"></main>
+  </div>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

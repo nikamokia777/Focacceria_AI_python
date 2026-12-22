@@ -1,0 +1,29 @@
+# SITE_ADDRESS: ":80" on this computer (plain http), the domain on the server, e.g. "app.example.ge" (https by itself).
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+
+	# everything the Python app answers
+	@backend path /api/* /telegram-webhook /wa/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+
+	# the pages, with the same addresses as before: "/" main, "/dashboard/", "/pricecheck"
+	handle {
+		root * /srv
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

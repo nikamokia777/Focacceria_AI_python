@@ -1,0 +1,72 @@
+# Puts an approved version on the server. It never runs by itself: in GitHub open Actions → Deploy → "Run workflow"
+# (that click is the Approve). By default it deploys the newest commit of main, whose images CI has built.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Commit to deploy (empty = the newest on main)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    env:
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      USER: ${{ secrets.DEPLOY_USER }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.version || 'main' }}
+      - name: Which version
+        id: v
+        run: |
+          echo "tag=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "repo=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: The images of this version exist
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for part in backend frontend; do
+            docker manifest inspect "${{ steps.v.outputs.repo }}-$part:${{ steps.v.outputs.tag }}" > /dev/null \
+              || { echo "No $part image for this commit: wait for CI to finish (or fix it) first."; exit 1; }
+          done
+      - name: SSH key
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Copy the server's compose file
+        run: scp -i ~/.ssh/id_deploy deploy/docker-compose.prod.yml "$USER@$HOST:/opt/focacceria/docker-compose.prod.yml"
+      - name: Pull and start (database upgrades run when the backend starts)
+        run: |
+          # the server gets this run's short-lived token (it expires when the job ends), through stdin
+          echo "${{ secrets.GITHUB_TOKEN }}" | ssh -i ~/.ssh/id_deploy "$USER@$HOST" "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh -i ~/.ssh/id_deploy "$USER@$HOST" "
+            set -e
+            cd /opt/focacceria
+            export IMAGE_TAG=${{ steps.v.outputs.tag }}
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 180
+            docker logout ghcr.io
+            echo \$IMAGE_TAG > deployed-version
+            docker image prune -f
+          "
+      - name: The site answers
+        run: |
+          site=$(ssh -i ~/.ssh/id_deploy "$USER@$HOST" "grep -E '^SITE_ADDRESS=' /opt/focacceria/.env | cut -d= -f2")
+          for i in 1 2 3 4 5 6; do curl -fsS "https://$site/api/health" && exit 0; sleep 10; done
+          echo "The site did not answer on https://$site/api/health" && exit 1
+      - name: Summary
+        if: always()
+        run: |
+          echo "Deploy of ${{ steps.v.outputs.tag }} - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

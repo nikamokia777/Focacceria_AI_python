@@ -1,0 +1,56 @@
+# On this computer: three containers, built from this folder.
+#   docker compose up -d --build     start; the site is then at http://localhost:8080
+#   docker compose logs -f backend   watch what the app does
+#   docker compose down              stop (the data stays in the "pgdata" volume)
+# pgAdmin on this computer: host localhost, port 5434 (5433 is another project's), database/user "focacceria",
+# password = POSTGRES_PASSWORD in .env ("focacceria" when not set). Port 5432 stays the installed PostgreSQL 18's.
+name: focacceria
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: focacceria
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-focacceria}
+      POSTGRES_DB: focacceria
+    volumes:
+      - pgdata:/var/lib/postgresql  # PostgreSQL 18 keeps its data in /var/lib/postgresql/18/docker
+    ports:
+      - "127.0.0.1:${DB_PORT:-5434}:5432"  # only this computer can reach the database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U focacceria -d focacceria"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://focacceria:${POSTGRES_PASSWORD:-focacceria}@db:5432/focacceria
+      RUN_JOBS: "false"  # on this computer the timers stay off: the live site does that work
+      INSECURE_COOKIES: "true"      # plain http on this computer
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ":80"
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,59 @@
+"""All settings come from environment variables or the `.env` file (never from the code).
+
+The names are the same as the Cloudflare Worker's secrets, so the old values can be copied over 1:1.
+"""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # ── this app ─────────────────────────────────────────────────────────────
+    DATABASE_URL: str = "postgresql+asyncpg://focacceria:focacceria@localhost:5432/focacceria"
+    # The address people and Telegram reach this app at, e.g. https://focacceria.example.ge
+    # (fix 3: the Telegram webhook always points here, never at whoever opened the setup link)
+    PUBLIC_URL: str = ""
+    # True when the site runs on plain http (local tests): the login cookie then has no "Secure" flag
+    INSECURE_COOKIES: bool = False
+    RUN_JOBS: bool = True  # the 15-minute / hourly timers (off in tests)
+    TZ_OFFSET: str = ""  # hours from UTC used for "today" (Tbilisi = 4); empty = 4
+
+    # ── Telegram ─────────────────────────────────────────────────────────────
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_WEBHOOK_SECRET: str = ""
+    # fix 5: the CEO is set here; „/start“ no longer makes the first person who writes the CEO
+    CEO_CHAT_ID: str = ""
+    GROUP_CHAT_ID: str = ""
+    BOT_LANG: str = ""
+
+    # ── outside services ─────────────────────────────────────────────────────
+    GEMINI_API_KEY: str = ""
+    RSGE_SERVICE_USER: str = ""
+    RSGE_SERVICE_PASSWORD: str = ""
+    COMPANY_TIN: str = ""
+    SYRVE_URL: str = ""
+    SYRVE_LOGIN: str = ""
+    SYRVE_PASSWORD: str = ""
+    SYRVE_DEPARTMENT_ID: str = ""
+    BOG_CLIENT_ID: str = ""
+    BOG_CLIENT_SECRET: str = ""
+    BOG_API_URL: str = ""
+    BOG_TOKEN_URL: str = ""
+    TBC_CLIENT_ID: str = ""
+    TBC_CLIENT_SECRET: str = ""
+    TBC_API_URL: str = ""
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+
+    # ── only for the one-time copy of the live data (python -m app.tools.import_kv); remove after ──
+    CF_ACCOUNT_ID: str = ""
+    CF_KV_NAMESPACE_ID: str = ""
+    CF_API_TOKEN: str = ""  # a Cloudflare token with only "Workers KV Storage: Read"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
