@@ -46,11 +46,14 @@ async def test_how_with_written_steps_gives_the_steps_even_when_the_place_is_cle
     assert (await ask(people[0], q))["text"] == "გახსენით საწყობი [1]"
 
 
-async def test_what_the_guide_does_not_describe_is_said_and_no_place_is_offered(people, script, monkeypatch):
+async def test_what_the_guide_does_not_describe_is_said_and_only_the_closest_place_is_offered(people, script, monkeypatch):
     _found(monkeypatch)
     script.answers = [route("pricecheck.storage.stocktake", intent="how_to", standalone_question=Q), "NONE"]
     r = await ask(people[0], Q)
-    assert "არაფერი წერია" in r["text"] and r["ids"] == [] and "sources" not in r["events"]
+    assert r["text"].startswith("ნაბიჯები გზამკვლევში არ წერია") and r["ids"] == ["pricecheck.storage.stocktake"] and r["now"] is False and "sources" not in r["events"]
+    script.answers = [route(None, intent="how_to", standalone_question="სხვა"), "NONE"]
+    r = await ask(people[0], "როგორ გავაკეთო სხვა რამე?")
+    assert "არაფერი წერია" in r["text"] and r["ids"] == []
 
 
 async def test_a_number_the_guide_does_not_have_is_not_shown(people, script, monkeypatch):

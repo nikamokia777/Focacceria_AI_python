@@ -3,9 +3,10 @@
     recall ─ saved answer? ─────────────────────────────────► save
       └► find ─ the question names a place ─────────────────► save
            └► route (fast model: what is asked, which place) ─► save
-                 └► help (writes from the how-to texts) ──────► save
+                 ├► help (writes from the how-to texts) ──────► save
+                 └► specialist (looks up data with tools) ─────► save
 
-Phase 1 has no specialists yet: a question about data gets an honest "not yet" and a button to the right tab.
+A question for a specialist that isn't built yet (agents.yaml) gets an honest "not yet" and a button to the right tab.
 Every step tells the panel what it does through the stream writer. The state is kept between questions of one chat (checkpointer),
 but only `history` is used again.
 """
@@ -19,7 +20,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
-from app.ai import cache, nav, usage
+from app.ai import cache, nav, specialist, usage
 from app.ai.access import AGENTS, may_ask
 from app.ai.llm import Models, ModelsDown
 from app.ai.rag import search
@@ -33,10 +34,11 @@ PAGES = {"/": {"ka": "მთავარი", "en": "Main"}, "/dashboard/": {"ka
 
 SAY = {
     "ka": {
-        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. რა გჭირდებათ?",
+        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე. რა გჭირდებათ?",
         "two": "ორი ადგილი შეესაბამება. რომელი გჭირდებათ?",
         "ceo": "ეს ინფორმაცია მხოლოდ დირექტორისთვისაა.",
         "later": "ამ კითხვაზე თვითონ პასუხს ჯერ ვერ ვცემ. აქ ნახავთ:",
+        "closest": "ნაბიჯები გზამკვლევში არ წერია. ყველაზე ახლო ადგილია:",
         "not_written": "ამის შესახებ საიტის გზამკვლევში არაფერი წერია.",
         "later_do": "ამას თვითონ ჯერ ვერ ვაკეთებ. აქ გააკეთებთ:",
         "later_none": "ამ კითხვაზე პასუხი ჯერ არ შემიძლია. ახლა შემიძლია საჭირო გვერდის ან ღილაკის პოვნა.",
@@ -46,10 +48,11 @@ SAY = {
         "refused": "ამ კითხვაზე პასუხს ვერ გავცემ.",
     },
     "en": {
-        "hello": "I help with this site: I find the right page or button and explain how things are done. What do you need?",
+        "hello": "I help with this site: I find the right page or button and explain how things are done. For the CEO I answer about profit, debts, expenses and dish margins. What do you need?",
         "two": "Two places fit. Which one do you need?",
         "ceo": "This information is only for the CEO.",
         "later": "I can't answer this myself yet. You can see it here:",
+        "closest": "The guide has no steps for this. The closest place is:",
         "not_written": "The site's guide says nothing about this.",
         "later_do": "I can't do this myself yet. You can do it here:",
         "later_none": "I can't answer this yet. For now I can find the right page or button.",
@@ -92,12 +95,13 @@ class State(TypedDict, total=False):
     route: dict | None
     answer: dict | None  # {text, places, now, sources, complete}
     keep: bool  # may be saved as a finished answer
+    fresh_while: dict  # … while this holds: cache.put's depends, stamp and seconds
     cached: bool
 
 
 def fresh(**question) -> State:
     """A new question: everything on the way is emptied, the history stays."""
-    return State(**question, standalone="", candidates=[], passages=[], route=None, answer=None, keep=False, cached=False)
+    return State(**question, standalone="", candidates=[], passages=[], route=None, answer=None, keep=False, fresh_while={}, cached=False)
 
 
 def tell(event: str, **data) -> None:
@@ -134,6 +138,13 @@ def show(places: list[nav.Place], lang: str, *, now: bool = False, intro: str = 
 
 def say(what: str, lang: str) -> dict:
     return {"text": SAY[lang][what], "places": [], "now": False, "sources": []}
+
+
+def specialist_for(r: Route, role: str) -> specialist.Agent | None:
+    """The first specialist the router chose that is built and may answer this person."""
+    if r.intent in ("navigate", "how_to", "small_talk"):
+        return None
+    return next((specialist.built()[a] for a in r.agents if a in specialist.built() and may_ask(role, a)), None)
 
 
 def answer_for(r: Route, state: State) -> dict:
@@ -217,6 +228,8 @@ def build(env: Env, models: Models, checkpointer=None):
         out = {"route": r.model_dump(), "standalone": standalone}
         if r.intent == "how_to" and not r.agents and state["passages"]:
             return out
+        if specialist_for(r, state["role"]) and not (r.clarify and not r.nav_id):
+            return out
         a = answer_for(r, state)
         return {**out, "answer": {**a, "complete": nav.normal(standalone) == nav.normal(state["question"])}, "keep": bool(a["places"])}
 
@@ -236,10 +249,11 @@ def build(env: Env, models: Models, checkpointer=None):
         known = {"places": places, "now": base["now"], "complete": nav.normal(state["standalone"]) == nav.normal(state["question"])}
         try:
             reply = await models.ask("fast", "help", [_prompt("help.md"), HumanMessage(ask)], user_id=state["user_id"], on_text=on_text, max_tokens=3000)
-            if reply.text.strip(" .*") == "NONE":
-                a = say("not_written", lang)
+            if reply.text.strip(" .*") == "NONE":  # no steps are written: that is said, and the place the router found is shown as the closest one
+                near = [p for p in (nav.allowed(i, state["role"]) for i in base["places"]) if p]
+                a = show(near, lang, intro=SAY[lang]["closest"]) if near else say("not_written", lang)
                 tell("replace", text=a["text"])
-                return {"answer": {**a, "complete": False, "shown": True}}
+                return {"answer": {**a, "complete": known["complete"] and bool(near), "shown": True}, "keep": bool(near)}
             text = clean(reply.text, passages)
             keep = bool(text) and not reply.refused
         except (ModelsDown, usage.NoBudget):
@@ -249,6 +263,27 @@ def build(env: Env, models: Models, checkpointer=None):
         text, sources = used_only(text, sources)
         tell("replace", text=text)
         return {"answer": {**known, "text": text, "sources": sources, "shown": True}, "keep": bool(keep)}
+
+    async def specialist_(state: State) -> dict:
+        lang, r = state["lang"], Route(**state["route"])
+        agent = specialist_for(r, state["role"])
+        try:
+            f = await specialist.run(env, models, agent, question=state["standalone"], lang=lang, talk=state.get("history") or [], user=specialist.Person(state["user_id"], state["role"]))
+        except (ModelsDown, usage.NoBudget) as e:
+            near = [p for p in [nav.allowed(r.nav_id, state["role"])] if p] or nav.search(state["question"], state["role"], 3)
+            return {"answer": {**show(near, lang, intro=SAY[lang]["budget" if isinstance(e, usage.NoBudget) else "down"]), "complete": False}}
+        if f.refused:
+            return {"answer": {**say("refused", lang), "complete": False}}
+        if f.backup:
+            tell("note", code="backup")
+        for a in f.actions:
+            tell("action", **a)
+        text, sources = used_only(f.text, f.sources) if "[" in f.text else (f.text, f.sources)
+        place = nav.allowed(r.nav_id if r.nav_id in state["candidates"] else None, state["role"]) or nav.allowed(sources[0]["nav_id"] if sources else None, state["role"])
+        tell("replace", text=text)
+        return {"answer": {"text": text, "shown": True, "places": [place.id] if place else [], "now": False, "sources": sources, "actions": [a["id"] for a in f.actions],
+                           "complete": nav.normal(state["standalone"]) == nav.normal(state["question"])},
+                "keep": f.keep, "fresh_while": {"depends": f.depends, "stamp": f.stamp, "seconds": f.seconds}}
 
     async def save(state: State) -> dict:
         a = dict(state["answer"])
@@ -263,21 +298,25 @@ def build(env: Env, models: Models, checkpointer=None):
         last = state.get("last", {}) if state["cached"] else {}
         if state["keep"]:
             k = key(state, state["question"], history if history and not a["complete"] else None)
-            await cache.put(env, k, a)
+            await cache.put(env, k, a, **state["fresh_while"])
             last = {"same": same(state), "key": k}
             if state["standalone"] and not a["complete"]:
-                await cache.put(env, key(state, state["standalone"]), {**a, "complete": True})
+                await cache.put(env, key(state, state["standalone"]), {**a, "complete": True}, **state["fresh_while"])
         talk = [{"role": "user", "text": state["question"][:600]}, {"role": "assistant", "text": a["text"][:600]}]
         return {"answer": a, "last": last, "history": [*history, *talk][-KEEP:]}
 
+    def after_route(state: State) -> str:
+        return "save" if state["answer"] else "specialist" if specialist_for(Route(**state["route"]), state["role"]) else "help"
+
     g = StateGraph(State)
-    for name, step in {"recall": recall, "find": find, "route": route, "help": help_, "save": save}.items():
+    for name, step in {"recall": recall, "find": find, "route": route, "help": help_, "specialist": specialist_, "save": save}.items():
         g.add_node(name, step)
     g.add_edge(START, "recall")
     g.add_conditional_edges("recall", lambda s: "save" if s["answer"] else "find", ["save", "find"])
     g.add_conditional_edges("find", lambda s: "save" if s["answer"] else "route", ["save", "route"])
-    g.add_conditional_edges("route", lambda s: "save" if s["answer"] else "help", ["save", "help"])
+    g.add_conditional_edges("route", after_route, ["save", "help", "specialist"])
     g.add_edge("help", "save")
+    g.add_edge("specialist", "save")
     g.add_edge("save", END)
     return g.compile(checkpointer=checkpointer)
 

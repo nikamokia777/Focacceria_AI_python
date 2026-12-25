@@ -40,6 +40,7 @@ class Reply:
     text: str
     data: Any  # the filled-in schema, when one was asked for
     model: str
+    message: Any = None  # as it came: with tool calls it must go back to the same provider unchanged
     backup: bool = False  # the other provider answered
     refused: bool = False  # the model declined for safety reasons
 
@@ -92,9 +93,11 @@ class Models:
         s = self.env.settings
         return bool(s.ANTHROPIC_API_KEY if provider(model) == "anthropic" else s.GEMINI_API_KEY)
 
-    async def ask(self, kind: Literal["fast", "smart"], agent: str, messages: list[BaseMessage], *, user_id: int | None = None,
-                  schema: type[BaseModel] | None = None, effort: Effort = "low", max_tokens: int = 2000, on_text: OnText | None = None) -> Reply:
-        """agent: whose call it is, for the cost page. Raises usage.NoBudget, ModelsDown or WrongModel."""
+    async def ask(self, kind: Literal["fast", "smart"], agent: str, messages: list[BaseMessage] | Callable[[str], list[BaseMessage]], *, user_id: int | None = None,
+                  schema: type[BaseModel] | None = None, effort: Effort = "low", max_tokens: int = 2000, on_text: OnText | None = None,
+                  tools: list[dict] | None = None, last: bool = False) -> Reply:
+        """agent: whose call it is, for the cost page. messages: a list, or a function that gives the list for a model's name.
+        tools: what the model may ask for; last: now it must answer without them. Raises usage.NoBudget, ModelsDown or WrongModel."""
         s = self.env.settings
         first, other = (s.AI_MODEL_FAST, s.AI_MODEL_SMART) if kind == "fast" else (s.AI_MODEL_SMART, s.AI_MODEL_FAST)
         tries = [m for m in dict.fromkeys([first, other]) if self._has_key(m)]
@@ -104,7 +107,8 @@ class Models:
                 started = time.monotonic()
                 try:
                     async with asyncio.timeout(CALL_SECONDS + 5):
-                        msg, data = await self._call(model, messages, schema, effort, max_tokens, on_text)
+                        said = messages(model) if callable(messages) else messages
+                        msg, data = await self._call(model, said, schema, effort, max_tokens, on_text, tools, last)
                 except Exception as e:
                     if not _is_model_error(e):
                         raise
@@ -121,16 +125,20 @@ class Models:
                 await self._record(msg, model, agent, user_id, backup, int((time.monotonic() - started) * 1000))
                 meta = msg.response_metadata or {}
                 refused = meta.get("stop_reason") == "refusal" or meta.get("finish_reason") in ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST")
-                if schema and data is None and not refused:
-                    log.warning("%s: %s gave an answer that doesn't fit the form (try %s)", agent, model, attempt + 1)
+                empty = tools and not msg.tool_calls and not str(msg.text).strip()
+                if (schema and data is None or empty) and not refused:
+                    log.warning("%s: %s gave an empty answer or one that doesn't fit the form (try %s)", agent, model, attempt + 1)
                     if attempt == RETRIES:
                         break
                     continue
-                return Reply(text=str(msg.text), data=data, model=model, backup=backup, refused=refused)
+                return Reply(text=str(msg.text), data=data, model=model, message=msg, backup=backup, refused=refused)
         raise ModelsDown
 
-    async def _call(self, model, messages, schema, effort, max_tokens, on_text):
+    async def _call(self, model, messages, schema, effort, max_tokens, on_text, tools=None, last=False):
         chat = self.make(self.env, model, effort, max_tokens)
+        if tools:
+            none = {"type": "none"} if provider(model) == "anthropic" else "none"
+            chat = chat.bind_tools(tools, **({"tool_choice": none} if last else {}))
         if schema:
             out = await chat.with_structured_output(schema, method="json_schema", include_raw=True).ainvoke(messages)
             return out["raw"], out["parsed"]

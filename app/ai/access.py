@@ -15,3 +15,8 @@ def may_ask(role: str, agent: str) -> bool:
 def may_decide(role: str, required_role: str) -> bool:
     """required_role: the lowest role that may approve an action ("manager" = both)."""
     return role == "ceo" or (role == "manager" and required_role == "manager")
+
+
+def may_use(role: str, tool_role: str) -> bool:
+    """tool_role: the lowest role that may read with this tool."""
+    return may_decide(role, tool_role)

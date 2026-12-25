@@ -12,11 +12,11 @@ Return:
 - clarify: one short question, only if two readings would give different answers
 
 Agents
-- finance: profit, supplier debts, bank matching, budget, cash forecast
+- finance: profit, supplier debts, bank matching, expenses, what is left to pay, budget, cash forecast; price, cost and margin of dishes, and what a dish's cost is made of
 - accountant: taxes, VAT, bookkeeping, documents, accounting treatment
 - lawyer: laws, contracts, labour rules, food-safety law, personal data
 - purchasing: suppliers, waybills, prices, orders, bazaar
-- stock_kitchen: stock, counts, recipes, dish cost, semi-finished goods, preparation
+- stock_kitchen: stock, counts, recipes, semi-finished goods, preparation
 - delivery: Wolt, Glovo and Bolt sales, invoices, disputes
 - staff_tasks: shifts, hours, salaries, tasks
 - sales: sales by time, dish and payment type, write-offs, cancellations
@@ -24,10 +24,13 @@ Agents
 
 Close cases
 - "How much do we owe X?" is finance. "Is X's price right?" is purchasing.
+- "This card payment belongs to X", "match this payment to X" and "don't count this as an expense" are finance, intent action.
 - "How is VAT calculated?" is accountant. "What can the inspector fine us for?" is lawyer.
 - "What did Wolt take from us?" is delivery. "What were sales through Wolt?" is sales.
 - "How much salary was paid?" is staff_tasks. "What tax is due on salaries?" is accountant.
-- "Where do I add a product?" needs no agent, only nav_id.
+- "Which sandwich has the lowest margin and why?" is finance, intent data. "How many sandwiches were sold yesterday?" is sales.
+- A question that asks for a fact, a number, a reason or a comparison is data, also when it begins with "show me" or "მანახე". Navigate is only for asking where a page is or to open it.
+- "Where do I add a product?" needs no agent, only nav_id. "Where do I …" and "I want to add …" are navigate; "How do I …" is how_to.
 
 Places
 - Prefer the exact button or inner view over its whole tab when the user wants to do that one thing.

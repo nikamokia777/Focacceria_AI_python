@@ -35,6 +35,7 @@ class Script:
     def __init__(self):
         self.answers: list = []
         self.calls: list[dict] = []
+        self.bound: list[dict] = []
 
     def make(self, env, model, effort, max_tokens):
         return FakeChat(self, model)
@@ -65,11 +66,20 @@ class FakeChat:
 
         return Runner()
 
+    def bind_tools(self, tools, tool_choice=None):
+        self.script.bound.append({"model": self.model, "tools": [t["function"]["name"] for t in tools], "choice": tool_choice})
+        return self
+
     async def ainvoke(self, messages):
         return AIMessage(self.script.next(self.model, messages), usage_metadata=USED)
 
     async def astream(self, messages):
-        words = self.script.next(self.model, messages).split(" ")
+        a = self.script.next(self.model, messages)
+        if isinstance(a, list):  # tools it asks for: [(name, arguments)]
+            chunks = [{"name": n, "args": json.dumps(x, ensure_ascii=False), "id": f"call{i}", "index": i, "type": "tool_call_chunk"} for i, (n, x) in enumerate(a)]
+            yield AIMessageChunk("", tool_call_chunks=chunks, usage_metadata=USED)
+            return
+        words = a.split(" ")
         for i, w in enumerate(words):
             last = i == len(words) - 1
             yield AIMessageChunk(w + "" * last + " " * (not last), usage_metadata=USED if last else None)
@@ -201,5 +211,5 @@ async def ask(client, question, **body) -> dict:
     for name, d in ev:
         text = d["text"] if name == "replace" else text + d["text"] if name == "text" else text
     last = dict(ev)
-    return {"events": [n for n, _ in ev], "text": text, "ids": last.get("navigate", {}).get("ids", []), "now": last.get("navigate", {}).get("now"),
+    return {"events": [n for n, _ in ev], "all": ev, "actions": [d for n, d in ev if n == "action"], "sources": last.get("sources", {}).get("items", []), "text": text, "ids": last.get("navigate", {}).get("ids", []), "now": last.get("navigate", {}).get("now"),
             "thread": last["thread"]["id"], "message": last.get("done", {}).get("message_id"), "error": last.get("error", {}).get("code")}

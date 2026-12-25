@@ -116,11 +116,11 @@ async def test_the_manager_gets_no_ceo_answers_not_even_saved_ones(people, scrip
     ceo, manager = people
     q = "რამდენი მოგება გვქონდა ნოემბერში?"
     money = route("dashboard.monthly", intent="data", agents=["finance"], navigate_now=False, standalone_question=q)
-    script.answers = [money, money]
+    script.answers = [money, "მონაცემი არ არის.", "მონაცემი არ არის.", money]
     a, b = await ask(ceo, q), await ask(manager, q)
     assert a["ids"] == ["dashboard.monthly"] and a["now"] is False
     assert "მხოლოდ დირექტორისთვისაა" in b["text"] and b["ids"] == []
-    assert len(script.calls) == 2  # the CEO's saved answer was not used for the manager
+    assert len(script.calls) == 4  # the manager's question reached only the router (a saved answer: test_finance.py)
 
 
 async def test_the_manager_is_not_led_to_a_ceo_place(people, script):

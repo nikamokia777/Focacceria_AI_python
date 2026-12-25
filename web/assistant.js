@@ -13,6 +13,8 @@ const STR = {
     name: "ასისტენტი", open: "ასისტენტის გახსნა", close: "დახურვა", fresh: "ახალი საუბარი", past: "წინა საუბრები", big: "გადიდება", small: "დაპატარავება",
     hello: "რა გჭირდებათ?", hint: "ვიპოვი საჭირო გვერდს ან ღილაკს და გაჩვენებთ.", ph: "დაწერეთ კითხვა", send: "გაგზავნა", stop: "გაჩერება", back: "უკან",
     try: ["სად დავამატო ახალი პროდუქტი?", "სად ჩანს ხარჯები?", "როგორ დავამტკიცო ზედნადები?", "სად არის Wolt-ის ინვოისები?"],
+    hint_ceo: "ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე. ვიპოვი საჭირო გვერდსაც.",
+    try_ceo: ["რომელ კერძს აქვს ყველაზე პატარა მარჟა და რატომ?", "ამ თვის მოგება რამდენია და რა ამცირებს?", "რამდენი გვმართებს მომწოდებლების?", "სად დავამატო ახალი პროდუქტი?"],
     think: "ვფიქრობ…", left: n => `დარჩა ${n} სიმბოლო`, sources: "წყაროები", good: "კარგი პასუხია", bad: "ცუდი პასუხია", thanks: "გმადლობთ", why: "რა იყო არასწორი?", tell: "გაგზავნა",
     go: x => x, wait: "გასამტკიცებელია", yes: "დამტკიცება", no: "უარყოფა", until: x => `ძალაშია ${x}-მდე`,
     done: x => `დამტკიცებულია: ${x}`, refused: x => `უარყოფილია: ${x}`, none: "საუბრები ჯერ არ არის", del: "საუბრის წაშლა", del_ask: "წაიშალოს ეს საუბარი?",
@@ -21,11 +23,14 @@ const STR = {
     e_net: "პასუხი ვერ მოვიდა. შეამოწმეთ ინტერნეტი.", e_limit: "ძალიან ბევრი კითხვაა. სცადეთ 5 წუთში.", e_budget: "დღევანდელი ლიმიტი ამოიწურა. გვერდების პოვნა ისევ მუშაობს.",
     e_busy: "წინა კითხვაზე პასუხი ჯერ არ დასრულებულა.", e_other: "პასუხი ვერ მომზადდა.",
     near_limit: "ასისტენტის დღევანდელი ლიმიტის 80% უკვე დახარჯულია.",
+    backup: "ამჯერად სათადარიგო მოდელმა უპასუხა. მნიშვნელოვანი რიცხვები გადაამოწმეთ გვერდზე.",
   },
   en: {
     name: "Assistant", open: "Open the assistant", close: "Close", fresh: "New chat", past: "Earlier chats", big: "Expand", small: "Make smaller",
     hello: "What do you need?", hint: "I'll find the right page or button and show it to you.", ph: "Write a question", send: "Send", stop: "Stop", back: "Back",
     try: ["Where do I add a new product?", "Where can I see expenses?", "How do I approve a waybill?", "Where are the Wolt invoices?"],
+    hint_ceo: "I answer about profit, debts, expenses and dish margins. I also find the right page.",
+    try_ceo: ["Which dish has the smallest margin and why?", "What is this month's profit and what lowers it?", "How much do we owe suppliers?", "Where do I add a new product?"],
     think: "Thinking…", left: n => `${n} characters left`, sources: "Sources", good: "Good answer", bad: "Bad answer", thanks: "Thank you", why: "What was wrong?", tell: "Send",
     go: x => `Open ${x}`, wait: "Waiting for approval", yes: "Approve", no: "Reject", until: x => `Valid until ${x}`,
     done: x => `Approved: ${x}`, refused: x => `Rejected: ${x}`, none: "No chats yet", del: "Delete this chat", del_ask: "Delete this chat?",
@@ -34,6 +39,7 @@ const STR = {
     e_net: "No answer came. Check the internet connection.", e_limit: "Too many questions. Try again in 5 minutes.", e_budget: "Today's limit is used up. Finding pages still works.",
     e_busy: "The previous question is still being answered.", e_other: "The answer could not be prepared.",
     near_limit: "80% of today's limit for the assistant is already used.",
+    backup: "The backup model answered this time. Check important numbers on the page.",
   },
 };
 const PATH = {
@@ -182,8 +188,8 @@ function typing() {
   q(".as-left").hidden = left > 200; q(".as-left").textContent = left > 200 ? "" : s("left")(left);
 }
 function drawChat() {
-  if (!msgs.length) return [el("div.as-hello", null, el("b", null, s("hello")), el("span", null, s("hint"))),
-    el("div.as-try", null, s("try").map(x => el("button", { type: "button", onclick: () => ask(x) }, x, icon("go", 18))))];
+  if (!msgs.length) return [el("div.as-hello", null, el("b", null, s("hello")), el("span", null, s(role === "ceo" ? "hint_ceo" : "hint"))),
+    el("div.as-try", null, s(role === "ceo" ? "try_ceo" : "try").map(x => el("button", { type: "button", onclick: () => ask(x) }, x, icon("go", 18))))];
   const box = el("div.as-thread", { role: "log", "aria-live": "polite" });
   msgs.forEach(m => box.append(m.role === "user" ? el("div.as-msg.as-q", null, m.text) : drawAnswer(m)));
   return [box];
@@ -196,6 +202,7 @@ function drawAnswer(m) {
   if (m.error) n.append(el("div.as-note.bad", { role: "alert" }, STR[lang]["e_" + m.error] || s("e_other"), " ", m.ask && el("button", { type: "button", onclick: () => ask(m.ask, m) }, s("again"))));
   if (m.stopped) n.append(el("div.as-note", null, s("stopped")));
   if (m.near) n.append(el("div.as-note", { role: "status" }, s("near_limit")));
+  if (m.backup) n.append(el("div.as-note", { role: "status" }, s("backup")));
   if (m.note) n.append(el("div.as-note", { role: "status" }, s(m.note)));
   const go = (m.places || []).map(place).filter(Boolean);
   if (go.length) n.append(el("div.as-go", null, go.map(p => el("button", { type: "button", onclick: () => navigate(p.id, m) }, s("go")(placeName(p)), icon("go", 18)))));
@@ -268,7 +275,7 @@ async function ask(text, old) {
     else if (type === "sources") m.sources = d.items;
     else if (type === "navigate") { m.places = d.ids; if (d.now && d.ids.length === 1) target = d.ids[0]; }
     else if (type === "action") (m.actions = m.actions || []).push(d);
-    else if (type === "note") m.near = d.code === "near_limit"; // only the CEO gets it
+    else if (type === "note") { if (d.code === "near_limit") m.near = true; else if (d.code === "backup") m.backup = true; } // near_limit: only the CEO gets it
     else if (type === "error") m.error = ["limit", "budget", "busy"].includes(d.code) ? d.code : "other";
     else if (type === "done") m.id = d.message_id;
     redraw(m);

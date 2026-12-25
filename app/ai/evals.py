@@ -57,5 +57,6 @@ async def main(langs: list[str], most: int) -> bool:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
     sys.exit(0 if asyncio.run(main([a[0]] if a else ["ka", "en"], int(a[1]) if len(a) > 1 else 30)) else 1)

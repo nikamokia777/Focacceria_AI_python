@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator
 
 from sqlalchemy import select, update
 
-from app.ai import nav, usage
+from app.ai import actions, nav, usage
 from app.ai.db import Message, Thread, new_id, now, utc
 from app.ai.graph import fresh
 from app.core.clock import shifted_now, today, tz_offset
@@ -119,7 +119,7 @@ async def _keep(env: Env, user, q: dict, answer: dict) -> str:
         at = now()
         s.add(Message(thread_id=q["thread_id"], role="user", text=q["question"], extra={}, created_at=at))
         s.add(Message(id=mid, thread_id=q["thread_id"], role="assistant", text=answer["text"], created_at=at.replace(microsecond=min(at.microsecond + 1, 999_999)),
-                      extra={"places": answer["places"], "sources": answer["sources"]}))
+                      extra={"places": answer["places"], "sources": answer["sources"], **({"actions": answer["actions"]} if answer.get("actions") else {})}))
     return mid
 
 
@@ -143,7 +143,14 @@ async def messages(env: Env, user, thread_id: str) -> list[dict] | None:
     async with env.db.sessions() as s:
         # a question and its answer are saved at one moment: the question comes first
         rows = (await s.execute(select(Message).where(Message.thread_id == thread_id).order_by(Message.created_at, Message.role.desc()))).scalars().all()
-    return [{"role": m.role, "text": m.text} if m.role == "user" else {"role": m.role, "text": m.text, "id": m.id, "rated": m.rating, **m.extra} for m in rows]
+    cards = {c["id"]: c for c in await actions.by_ids(env, user, [i for m in rows for i in (m.extra or {}).get("actions", [])])}
+    out = []
+    for m in rows:
+        more = dict(m.extra or {})
+        if "actions" in more:  # the cards as they are now: approved ones show who approved
+            more["actions"] = [cards[i] for i in more["actions"] if i in cards]
+        out.append({"role": m.role, "text": m.text} if m.role == "user" else {"role": m.role, "text": m.text, "id": m.id, "rated": m.rating, **more})
+    return out
 
 
 async def remove(env: Env, user, thread_id: str) -> bool:

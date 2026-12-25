@@ -1,0 +1,178 @@
+"""What the specialists can look up. A tool reads through the same services as the pages, does every calculation in Python and gives a small,
+ready result; a model only chooses the tool and explains what came back.
+
+Every result has the same form:
+  {"ok": true, "data": {…}, "source": {label_ka, label_en, nav_id}, "as_of": "…", "period": {from, to}, "warnings": [...]}
+  {"ok": false, "reason": "…"}      a source that doesn't answer is never shown as zero
+
+No tool sends, syncs or changes anything. The two that prepare a decision (app/ai/tools/actions.py) only make a card for a person.
+What each tool sends to Google and Anthropic is listed in docs/ai-data-sent.md: change both together.
+"""
+
+import asyncio
+import logging
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from app.ai import nav
+from app.ai.access import may_use
+from app.core.clock import shifted_now
+from app.core.env import Env
+from app.core.js import rnd
+from app.services.names import name_key, same_key
+
+log = logging.getLogger("focacceria.ai")
+SECONDS = 20
+ROWS = 30
+
+
+class NotFound(Exception):
+    """The question can't be answered from this source: the text tells the model why, and may give it names to choose from."""
+
+
+class Args(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+@dataclass
+class Result:
+    data: dict
+    period: tuple[str, str] | None = None
+    as_of: str = ""  # when the numbers were read, local time; empty = now
+    warnings: list[str] = field(default_factory=list)
+    facts: list[tuple[str, str, str]] = field(default_factory=list)  # (Georgian name, English name, value): shown when no model text can be trusted
+    action: dict | None = None  # a card for a person
+
+
+@dataclass
+class Tool:
+    name: str
+    description: str  # for the model
+    args: type[Args]
+    run: Callable[[Env, Any, Any], Awaitable[Result]]  # (env, args, user)
+    nav_id: str  # the place on the site with the same numbers
+    status: tuple[str, str]  # what the panel says meanwhile
+    role: str = "ceo"  # the lowest role that may use it
+    depends: tuple[str, ...] = ()  # kv keys: a saved answer is dropped when one of them changes
+
+
+def gel(x) -> float | int:
+    return rnd(x or 0, 2)
+
+
+def percent(part, whole) -> float | int | None:
+    return rnd(part / whole * 100, 1) if whole else None
+
+
+def money(x) -> str:
+    """12 345.50 ₾, for texts written without a model."""
+    s = f"{abs(x):,.2f}".replace(",", " ").removesuffix(".00")
+    return f"{'−' if x < 0 else ''}{s} ₾"
+
+
+def local_time(env: Env, at_ms: float | None = None) -> str:
+    from datetime import UTC, datetime
+
+    from app.core.clock import tz_offset
+
+    at = datetime.fromtimestamp(at_ms / 1000, UTC) + timedelta(hours=tz_offset(env)) if at_ms else shifted_now(env)
+    return at.strftime("%Y-%m-%d %H:%M")
+
+
+# ── texts that come from outside ─────────────────────────────────────────────
+PRIVATE = re.compile(r"\bGE\d{2}[A-Z]{2}\d{10,16}\w*|(?<!\d)(?:\+?995[\s-]?)?\d(?:[\s-]?\d){8,}(?!\d)", re.I)
+
+
+def safe(v):
+    """The value without account numbers, personal numbers and phones, and without anything that looks like our own marks."""
+    if isinstance(v, str):
+        return PRIVATE.sub("…", re.sub(r"</?\s*untrusted[^>]*>", "", v, flags=re.I))[:300]
+    if isinstance(v, dict):
+        return {k: x if k == "waybill" else safe(x) for k, x in v.items()}  # a waybill's number is as long as a phone's, but it is no secret
+    if isinstance(v, list | tuple):
+        return [safe(x) for x in v]
+    return v
+
+
+def _alike(q: str, w: str) -> bool:
+    """The same word with another ending: „ნიკორას" – „ნიკორა"."""
+    same = 0
+    for a, b in zip(q, w, strict=False):
+        if a != b:
+            break
+        same += 1
+    short, long = sorted((len(q), len(w)))
+    return same >= 3 and (same == short and short >= 4 or same / long >= 0.7)
+
+
+def closest(query: str, names: list[str]) -> list[str]:
+    """The names a person may mean, in Georgian or Latin letters and in any case; [] when nothing is near."""
+    k = name_key(query)
+    exact = [n for n in names if same_key(k, name_key(n))]
+    if exact or not k.wl:
+        return exact
+    scored = []
+    for n in names:
+        words = name_key(n).wl
+        scored.append((sum(any(_alike(q, w) for w in words) for q in k.wl) / len(k.wl), n))
+    best = max((s for s, _ in scored), default=0)
+    return [n for s, n in scored if s == best] if best >= 0.5 else []
+
+
+# ── running one ──────────────────────────────────────────────────────────────
+def _bad_args(e: ValidationError) -> str:
+    return "wrong arguments: " + "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())[:400]
+
+
+async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | None]:
+    """→ (what the model sees, the whole result). Never raises for a source that failed."""
+    if not may_use(user.role, tool.role):
+        return {"ok": False, "reason": "access denied: this is only for the CEO"}, None
+    try:
+        args = tool.args.model_validate(raw)
+    except ValidationError as e:
+        return {"ok": False, "reason": _bad_args(e)}, None
+    # after the limit the work goes on: what it reads from Syrve is saved, so the next question is quick
+    work = asyncio.create_task(tool.run(env, args, user))
+    env.background.add(work)
+    work.add_done_callback(env.background.discard)
+    done, _ = await asyncio.wait({work}, timeout=SECONDS)
+    if not done:
+        work.add_done_callback(lambda t: t.cancelled() or t.exception())
+        log.warning("tool %s took longer than %d s", tool.name, SECONDS)
+        return {"ok": False, "reason": "the source is slow and still being read; the same question can be asked again in a minute"}, None
+    try:
+        r = work.result()
+    except NotFound as e:
+        return {"ok": False, "reason": safe(str(e))[:2000]}, None
+    except Exception as e:  # noqa: BLE001 — the text of an error may hold an address with a key: only its type is written down
+        log.warning("tool %s failed: %s", tool.name, type(e).__name__)
+        place = nav.places()[tool.nav_id].title.en
+        return {"ok": False, "reason": f"the source of „{place}“ did not answer ({type(e).__name__}). The numbers are unknown, not zero."}, None
+    p = nav.places()[tool.nav_id]
+    out = {"ok": True, "data": safe(r.data), "source": {"label_ka": p.title.ka, "label_en": p.title.en, "nav_id": p.id}, "as_of": r.as_of or local_time(env),
+           "period": {"from": r.period[0], "to": r.period[1]} if r.period else None, "warnings": [safe(w) for w in r.warnings]}
+    return out, r
+
+
+def by_name() -> dict[str, Tool]:
+    from app.ai.tools import actions, finance, menu
+
+    return {t.name: t for m in (finance, menu, actions) for t in m.TOOLS}
+
+
+def schema(t: Tool) -> dict:
+    """The tool as a model sees it."""
+    p = t.args.model_json_schema()
+    fields = {}
+    for k, v in p.get("properties", {}).items():
+        v = {x: y for x, y in v.items() if x not in ("title", "default", "pattern")}
+        if "anyOf" in v:  # "text or nothing" → an optional text
+            v = {**next({x: y for x, y in o.items() if x != "pattern"} for o in v["anyOf"] if o.get("type") != "null"), **{x: y for x, y in v.items() if x != "anyOf"}}
+        fields[k] = v
+    return {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": {"type": "object", "properties": fields, "required": p.get("required", [])}}}

@@ -25,6 +25,7 @@ class Assistant:
         self.models = Models(env, make, pause)
         self.graph = build(env, self.models, self.saver)
         self.tidying: asyncio.Task | None = None
+        self.loading: asyncio.Task | None = None
 
     async def close(self) -> None:
         if self.tidying:
@@ -79,7 +80,17 @@ async def _saver(env: Env):
     return saver, pool
 
 
+def _load(env: Env) -> None:
+    """The models' libraries take seconds to load: done at the start, so the first person who asks doesn't wait for it."""
+    for m in (env.settings.AI_MODEL_FAST, env.settings.AI_MODEL_SMART):
+        try:
+            make_chat(env, m, "low", 100)
+        except Exception as e:  # noqa: BLE001 — without a key: the chat says so itself
+            log.warning("%s could not be prepared (%s)", m, type(e).__name__)
+
+
 async def start_assistant(env: Env) -> None:
     saver, pool = await _saver(env)
     env.ai = Assistant(env, saver=saver, pool=pool)
+    env.ai.loading = asyncio.create_task(asyncio.to_thread(_load, env))
     env.ai.tidying = asyncio.create_task(env.ai._daily())

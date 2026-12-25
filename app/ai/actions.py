@@ -5,7 +5,7 @@ the new values. Only the Approve button on that card, pressed by a person with t
 same service function the page uses. No model runs in between. The first decision counts. After 48 hours a card runs out.
 Nothing here can send money, and nothing may be added that does.
 
-Each specialist's types come with that specialist. Phase 1 has one, `task_create`.
+Each specialist's types come with that specialist: `task_create`, and Finance's `debt_decision` and `expense_mark` (CEO only).
 """
 
 import logging
@@ -76,7 +76,90 @@ async def _task_run(env: Env, p: TaskCreate, user: User) -> dict:
     return {"task": await add_task(env, p.title, user.name, p.assignee, p.due.isoformat() if p.due else "")}
 
 
-TYPES: dict[str, Type] = {"task_create": Type(TaskCreate, "manager", _task_card, _task_run)}
+def _gel(x: float) -> str:
+    return f"{x:,.2f}".replace(",", " ") + " ₾"
+
+
+def _day(iso: str) -> str:
+    return ".".join(reversed(iso.split("-")))
+
+
+# ── debt_decision: whose payment is it? ──────────────────────────────────────
+class DebtDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    rk: str = Field(min_length=1, max_length=200)  # the payee …
+    id: str = Field("", max_length=100)  # … or only this one payment
+    tin: str = Field("", max_length=20)  # the supplier; empty = another expense
+    supplier: str = Field("", max_length=200)
+    payee: str = Field("", max_length=200)
+    amount: float = 0
+    payments: int = 1
+    day: str = Field("", max_length=10)
+    comment: str = Field("", max_length=300)
+
+
+async def _debt_card(env: Env, p: DebtDecision) -> Card:
+    rows = [{"label_ka": "მიმღები", "label_en": "Paid to", "after": p.payee or "?"},
+            {"label_ka": "თანხა", "label_en": "Amount", "after": _gel(p.amount) + (f" · {p.payments}" if p.payments > 1 else "") + (f" · {_day(p.day)}" if p.day else "")},
+            {"label_ka": "ჩაითვლება", "label_en": "Counted as", "before": "—", "after": p.supplier or "სხვა ხარჯი / Other expense"}]
+    if not p.id:
+        rows.append({"label_ka": "ეხება", "label_en": "Applies to", "after": "ამ მიმღების ყველა გადახდა / all payments to this payee"})
+    if p.comment:
+        rows.append({"label_ka": "კომენტარი", "label_en": "Comment", "after": p.comment})
+    return Card("გადახდის მიბმა", "Match a payment", rows)
+
+
+async def _debt_now(env: Env, p: DebtDecision) -> dict:
+    from app.services.debts import load_decisions
+
+    dec = await load_decisions(env)
+    return {"payee": dec["rcp"].get(p.rk), "payment": dec["tx"].get(p.id) if p.id else None}
+
+
+async def _debt_run(env: Env, p: DebtDecision, user: User) -> dict:
+    from app.services.debts import save_decision
+
+    r = await save_decision(env, {"kind": "assign", "rk": p.rk, "to": "s:" + p.tin if p.tin else "x", "comment": p.comment, **({"id": p.id} if p.id else {})})
+    if r.get("error"):
+        raise ValueError(r["error"])
+    return {"done": True}
+
+
+# ── expense_mark: does this payment count as an expense? ─────────────────────
+class ExpenseMark(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    id: str = Field(min_length=1, max_length=200)
+    off: bool
+    payee: str = Field("", max_length=200)
+    amount: float = 0
+    day: str = Field("", max_length=10)
+
+
+async def _mark_card(env: Env, p: ExpenseMark) -> Card:
+    yes, no = "ითვლება / counted", "არ ითვლება / not counted"
+    return Card("ხარჯის მონიშვნა", "Mark an expense", [
+        {"label_ka": "მიმღები", "label_en": "Paid to", "after": p.payee or "?"}, {"label_ka": "თანხა", "label_en": "Amount", "after": f"{_gel(p.amount)} · {_day(p.day)}"},
+        {"label_ka": "ხარჯებში", "label_en": "In expenses", "before": yes if p.off else no, "after": no if p.off else yes}])
+
+
+async def _mark_now(env: Env, p: ExpenseMark) -> dict:
+    from app.services.expenses import load_marks
+
+    return {"off": bool((await load_marks(env))["ids"].get(p.id))}
+
+
+async def _mark_run(env: Env, p: ExpenseMark, user: User) -> dict:
+    from app.services.expenses import save_mark
+
+    await save_mark(env, {"id": p.id, "off": p.off})
+    return {"done": True}
+
+
+TYPES: dict[str, Type] = {
+    "task_create": Type(TaskCreate, "manager", _task_card, _task_run),
+    "debt_decision": Type(DebtDecision, "ceo", _debt_card, _debt_run, _debt_now),
+    "expense_mark": Type(ExpenseMark, "ceo", _mark_card, _mark_run, _mark_now),
+}
 
 
 # ── the life of an action ────────────────────────────────────────────────────
@@ -122,6 +205,14 @@ async def propose(env: Env, user: User, kind: str, payload: dict) -> dict:
 async def pending(env: Env, user: User) -> list[dict]:
     async with env.db.sessions() as s:
         rows = (await s.execute(select(Action).where(Action.status == "pending", Action.expires_at > now()).order_by(Action.created_at))).scalars().all()
+    return [await public(env, a) for a in rows if may_decide(user.role, a.required_role)]
+
+
+async def by_ids(env: Env, user: User, ids: list[str]) -> list[dict]:
+    if not ids:
+        return []
+    async with env.db.sessions() as s:
+        rows = (await s.execute(select(Action).where(Action.id.in_(ids)))).scalars().all()
     return [await public(env, a) for a in rows if may_decide(user.role, a.required_role)]
 
 
