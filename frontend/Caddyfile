@@ -17,6 +17,8 @@
 
 	# the pages, with the same addresses as before: "/" main, "/dashboard/", "/pricecheck"
 	handle {
+		# always ask if there is a newer version (304 when not), so nobody keeps an old page after an update
+		header Cache-Control no-cache
 		root * /srv
 		try_files {path} {path}.html {path}/index.html
 		file_server
