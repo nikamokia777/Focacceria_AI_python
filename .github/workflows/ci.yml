@@ -38,7 +38,13 @@ jobs:
       - name: Tests (the JavaScript comparisons use the runner's Node)
         env:
           TEST_PG_URL: postgresql+asyncpg://postgres:test@127.0.0.1:5432/postgres
-        run: uv run pytest -q -p no:cacheprovider
+        shell: bash  # with pipefail: a failed test fails the step
+        run: |
+          uv run pytest -q -p no:cacheprovider --durations=5 2>&1 | tee tests.log || {
+            # the reasons, on the run's first page
+            grep -E "^(E   |FAILED|ERROR)" tests.log | cut -c1-300 | tail -9 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Web pages parse
         run: for f in web/*.js web/dashboard/*.js; do node --check "$f"; done
 
