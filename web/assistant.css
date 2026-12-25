@@ -1,0 +1,140 @@
+/* assistant.css — the assistant's round icon and its side panel (assistant.js). Colours come from theme.css. */
+
+:root{--as-w:min(400px,100vw)}
+.as,.as *{box-sizing:border-box}
+.as{font-size:15px;line-height:1.5;color:var(--text)}
+.as [hidden]{display:none!important}
+.as button,.as textarea,.as input{font:inherit;color:inherit}
+.as button{cursor:pointer}
+.as svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- the icon ---------- */
+.as-open{position:fixed;z-index:33;right:20px;bottom:20px;width:54px;height:54px;display:grid;place-items:center;border:0;border-radius:50%;
+  background:var(--brown);color:var(--on-brown)!important;box-shadow:0 2px 10px rgba(47,32,25,.28);transition:right .2s ease-out,background .2s,transform .18s var(--ease)}
+.as-open:hover{background:var(--brown-2)}
+.as-open:active{transform:scale(.94)}
+.tks-push .as-open{right:340px}
+.as.open .as-open{visibility:hidden}
+
+/* ---------- the panel ---------- */
+.as-panel{position:fixed;z-index:40;inset:0 0 0 auto;width:var(--as-w);display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--rule);
+  transform:translateX(100%);visibility:hidden;transition:transform .22s var(--ease),visibility .22s}
+.as.open .as-panel{transform:none;visibility:visible}
+.as-head{display:flex;align-items:center;gap:2px;padding:10px 10px 10px 18px;border-bottom:1px solid var(--rule)}
+.as-head h2{margin:0 auto 0 0;font-size:17px;font-weight:650;white-space:nowrap}
+.as-ib{width:40px;height:40px;display:grid;place-items:center;flex:none;border:0;border-radius:10px;background:none;color:var(--text-2)!important}
+.as-ib:hover,.as-ib[aria-pressed=true]{background:var(--tint);color:var(--text)!important}
+.as-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px;scrollbar-gutter:stable}
+.as-foot{padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--rule)}
+
+/* the empty chat */
+.as-hello{margin:4px 0 14px}
+.as-hello b{display:block;font-size:19px;font-weight:650;line-height:1.35;margin-bottom:4px}
+.as-hello span{color:var(--text-2)}
+.as-try{display:grid;border-top:1px solid var(--rule)}
+.as-try button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 4px;border:0;border-bottom:1px solid var(--rule);background:none;text-align:start}
+.as-try button:hover{background:var(--panel-2)}
+.as-try svg{flex:none;color:var(--gold)}
+
+/* messages */
+.as-msg{margin:0 0 20px;overflow-wrap:anywhere}
+.as-q{width:fit-content;max-width:88%;margin-left:auto;padding:9px 14px;border-radius:14px 14px 4px 14px;background:var(--tint);white-space:pre-wrap}
+.as-a p{margin:0 0 9px}
+.as-a ul,.as-a ol{margin:0 0 9px;padding-left:20px}
+.as-a li{margin:2px 0}
+.as-a sup{margin-left:1px;font-size:11px;font-weight:650;color:var(--red-ink);line-height:0}
+.as-wait{display:flex;align-items:center;gap:10px;color:var(--text-2)}
+.as-wait i{width:9px;height:9px;flex:none;border-radius:50%;background:var(--gold);animation:as-beat 1.1s ease-in-out infinite}
+@keyframes as-beat{50%{opacity:.25;transform:scale(.7)}}
+.as-note{padding:9px 12px;border-radius:10px;background:var(--warn-soft);color:var(--amber-ink);font-size:14px}
+.as-note.bad{background:var(--bad-soft);color:var(--red-ink)}
+.as-note button{padding:0 2px;border:0;background:none;color:inherit;text-decoration:underline}
+
+.as-go{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.as-go button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:6px 14px;border:1.5px solid var(--rule-2);border-radius:10px;background:none;font-weight:600;text-align:start}
+.as-go button:hover{background:var(--brown);border-color:var(--brown);color:var(--on-brown)}
+.as-a .as-src{margin:12px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--text-2)}
+.as-src li{display:flex;gap:6px;margin:3px 0}
+.as-go+.as-src{margin-top:10px}
+.as-src b{flex:none;min-width:14px;font-weight:650;color:var(--red-ink)}
+.as-src button{padding:0;border:0;background:none;text-align:start;text-decoration:underline;text-decoration-color:var(--rule-2);text-underline-offset:3px}
+.as-src button:hover{color:var(--red-ink)}
+.as-rate{display:flex;align-items:center;gap:2px;margin:8px 0 0 -9px}
+.as-rate .as-ib{width:36px;height:36px}
+.as-rate .as-ib[aria-pressed=true]{color:var(--green-ink)!important}
+.as-rate span{font-size:13.5px;color:var(--text-2);margin-left:6px}
+.as-why{display:flex;gap:8px;margin-top:6px}
+.as-why input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--rule-2);border-radius:10px;background:var(--panel-2)}
+
+/* an action that waits for a person */
+.as-act{margin:14px 0 0;border:1.5px solid var(--gold);border-radius:14px;background:var(--panel-2);overflow:hidden}
+.as-act h3{margin:0;padding:12px 16px 2px;font-size:15px;font-weight:650}
+.as-act .as-when{padding:0 16px 10px;font-size:13.5px;color:var(--text-2)}
+.as-act dl{margin:0;border-top:1px solid var(--rule)}
+.as-act dl div{display:flex;justify-content:space-between;gap:14px;padding:8px 16px;border-bottom:1px solid var(--rule)}
+.as-act dt{color:var(--text-2)}
+.as-act dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
+.as-act s{margin-right:8px;color:var(--text-2)}
+.as-act dd b{font-weight:650}
+.as-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px}
+.as-btns button{min-height:44px;border:1.5px solid var(--rule-2);border-radius:10px;background:none;font-weight:600}
+.as-btns button:hover{background:var(--tint)}
+.as-btns .yes{background:var(--brown);border-color:var(--brown);color:var(--on-brown)}
+.as-btns .yes:hover{background:var(--brown-2)}
+.as-done{padding:12px 16px;font-weight:600;color:var(--green-ink)}
+.as-done.no{color:var(--red-ink)}
+
+/* writing */
+.as-write{display:flex;align-items:flex-end;gap:6px;padding:5px 5px 5px 14px;border:1.5px solid var(--rule-2);border-radius:14px;background:var(--panel-2)}
+.as-write:focus-within{border-color:var(--brown);outline:2px solid var(--tint)}
+.as-write textarea{flex:1;min-width:0;height:26px;max-height:140px;margin:8px 0;padding:0;border:0;border-radius:0;background:none;resize:none;line-height:26px;font-size:16px;outline:0!important}
+.as-send{width:42px;height:42px;flex:none;display:grid;place-items:center;border:0;border-radius:10px;background:var(--brown);color:var(--on-brown)!important}
+.as-send:hover{background:var(--brown-2)}
+.as-send:disabled{background:var(--tint);color:var(--text-2)!important;cursor:default}
+.as-left{margin:6px 2px 0;font-size:13px;color:var(--text-2);text-align:end}
+
+/* earlier chats and the cost page */
+.as-title{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:17px;font-weight:650}
+.as-title .as-ib{margin-left:-10px}
+.as-list{margin:0;padding:0;list-style:none;border-top:1px solid var(--rule)}
+.as-list li{display:flex;align-items:center;border-bottom:1px solid var(--rule)}
+.as-list .pick{flex:1;min-width:0;padding:10px 4px;border:0;background:none;text-align:start}
+.as-list .pick span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-list .pick small{font-size:13px;color:var(--text-2)}
+.as-list li:hover,.as-list li.on{background:var(--panel-2)}
+.as-link{margin-top:16px;padding:6px 0;border:0;background:none;text-decoration:underline;text-decoration-color:var(--rule-2);text-underline-offset:4px;color:var(--text-2)!important}
+.as-cost{width:100%;border-collapse:collapse}
+.as-cost th,.as-cost td{padding:9px 4px;border-bottom:1px solid var(--rule);text-align:end;font-weight:400}
+.as-cost th:first-child,.as-cost td:first-child{text-align:start}
+.as-cost th{font-size:13.5px;color:var(--text-2)}
+.as-sum{margin:0 0 14px}
+.as-sum b{display:block;font-size:34px;font-weight:750;font-stretch:78%;line-height:1.1}
+.as-sum span{color:var(--text-2)}
+
+/* ---------- nearly the full screen ---------- */
+.as-back{position:fixed;z-index:39;inset:0;border:0;background:rgba(47,32,25,.42);display:none}
+.as.open.big .as-back{display:block}
+.as.big .as-panel{width:auto;inset:24px;border:0;border-radius:18px;overflow:hidden}
+.as.big .as-body>*,.as.big .as-foot>*{max-width:720px;margin-inline:auto}
+.as.big .as-q{margin-inline:auto 0}
+.as.big .as-thread .as-msg{max-width:none}
+
+/* ---------- the place the assistant shows ---------- */
+.as-mark{outline:3px solid var(--gold)!important;outline-offset:4px!important;border-radius:10px;animation:as-mark .7s ease-in-out 3}
+@keyframes as-mark{50%{outline-offset:9px;outline-color:var(--clay)}}
+
+/* ---------- the page moves aside on a wide screen ---------- */
+@media(min-width:1280px){
+  body.as-push{padding-right:400px}
+  .as-push .switch{left:calc(50% - 200px)}
+  .as-push .toast{left:calc(50% - 200px)}
+}
+@media(max-width:1279px){.as.open:not(.big) .as-panel{box-shadow:-8px 0 30px rgba(47,32,25,.2)}}
+@media(max-width:760px){.as-open{right:14px;bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media(max-width:700px){
+  :root{--as-w:100vw}
+  .as-panel,.as.big .as-panel{inset:0;width:100vw;border:0;border-radius:0}
+  .as-big{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){.as-panel,.as-open{transition:none}.as-wait i,.as-mark{animation:none}}
+@media print{.as{display:none}body.as-push{padding-right:0}}

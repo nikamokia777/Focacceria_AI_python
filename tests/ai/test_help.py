@@ -1,6 +1,6 @@
 """How-to answers: written only from the guide's text."""
 
-from app.ai.graph import clean
+from app.ai.graph import clean, used_only
 from app.ai.rag import search
 from app.ai.rag.chunk import MOST, split_text, tokens
 from tests.ai.conftest import ask, route
@@ -30,6 +30,29 @@ async def test_steps_come_with_their_source_and_the_place(people, script, monkey
     assert (await ask(people[0], Q))["text"] == r["text"] and len(script.calls) == 2
 
 
+async def test_how_with_written_steps_gives_the_steps_even_when_the_place_is_clear(people, script, monkeypatch):
+    q = "როგორ ავტვირთო ინვენტარიზაციის ფაილი?"
+    from app.ai import nav
+
+    monkeypatch.setattr(nav, "direct", lambda question, role: nav.places()["pricecheck.storage.stocktake"])
+    script.answers = [route("pricecheck.storage.stocktake", intent="how_to", standalone_question=q), "გახსენით საწყობი [1]"]
+
+    async def nothing(env, question, **kw):
+        return []
+
+    monkeypatch.setattr(search, "find", nothing)
+    assert (await ask(people[1], q))["now"] is True and len(script.answers) == 2  # no steps written: the place itself, without a model
+    _found(monkeypatch)
+    assert (await ask(people[0], q))["text"] == "გახსენით საწყობი [1]"
+
+
+async def test_what_the_guide_does_not_describe_is_said_and_no_place_is_offered(people, script, monkeypatch):
+    _found(monkeypatch)
+    script.answers = [route("pricecheck.storage.stocktake", intent="how_to", standalone_question=Q), "NONE"]
+    r = await ask(people[0], Q)
+    assert "არაფერი წერია" in r["text"] and r["ids"] == [] and "sources" not in r["events"]
+
+
 async def test_a_number_the_guide_does_not_have_is_not_shown(people, script, monkeypatch):
     _found(monkeypatch)
     script.answers = [route("pricecheck.storage.stocktake", intent="how_to", standalone_question=Q), "დათვალეთ 45 წუთში [1]"]
@@ -41,6 +64,11 @@ def test_clean():
     assert clean("ნაბიჯი [1] და [3]", P) == "ნაბიჯი [1] და"
     assert clean("1. ერთი\n2. ორი\n3. სამი", P)
     assert clean("ღირს 12.50 ლარი", P) == ""
+
+
+def test_only_the_sources_that_were_used_are_listed():
+    assert used_only("ა [2]. ბ [2] გ [1]", ["one", "two", "three"]) == ("ა [1]. ბ [1] გ [2]", ["two", "one"])
+    assert used_only("უნიშნო", ["one", "two"]) == ("უნიშნო", ["one"])
 
 
 def test_long_texts_are_split_with_a_little_repeated():

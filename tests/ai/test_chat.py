@@ -241,12 +241,14 @@ async def test_another_website_cannot_ask_for_the_person(people):
 async def test_only_logged_in_people_and_only_when_it_is_on(people, client):
     assert (await client.get("/api/assistant/nav")).status_code == 401
     ceo = people[0]
+    assert (await ceo.get("/api/me")).json()["assistant"] is True
     assert len((await ceo.get("/api/assistant/nav")).json()["items"]) == 69
     assert len((await people[1].get("/api/assistant/nav")).json()["items"]) == 68
     assert (await people[1].get("/api/assistant/usage")).status_code == 403
 
 
 async def test_switched_off_there_is_nothing(authed):
+    assert (await authed.get("/api/me")).json()["assistant"] is False
     for path in ("nav", "threads", "usage", "actions"):
         assert (await authed.get(f"/api/assistant/{path}")).status_code == 404
 

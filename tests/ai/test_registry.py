@@ -38,7 +38,7 @@ def test_every_inner_view_is_listed():
 
 
 def test_marks_on_the_pages_and_the_list_are_the_same():
-    on_pages = {m for text in PAGES.values() for m in re.findall(r'data-assist"?\s*[=:]\s*"([^"]+)"', text)}
+    on_pages = {m for text in PAGES.values() for m in re.findall(r'data-assist"?\s*[=:]\s*(?:[^",\n]*\?[^",\n]*:\s*)?"([^"]+)"', text)}
     assert on_pages == {p.target for p in nav.places().values() if p.target}
 
 
@@ -52,6 +52,11 @@ def test_the_page_code_never_presses_a_marked_place():
     """The assistant outlines a button; a person presses it."""
     for text in PAGES.values():
         assert not re.search(r"data-assist[^\n]*\.click\(\)", text)
+
+
+def test_the_panel_never_presses_anything_and_never_writes_html():
+    panel = (ROOT / "web/assistant.js").read_text(encoding="utf-8")
+    assert not re.search(r"\.click\(|\.submit\(|requestSubmit|dispatchEvent\(new (Mouse|Pointer|Keyboard|Submit)Event|innerHTML|insertAdjacentHTML|document\.write|\beval\(", panel)
 
 
 def test_user_settings_are_only_for_the_ceo():

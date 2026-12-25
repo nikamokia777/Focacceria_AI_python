@@ -2,7 +2,7 @@
 
 AiBase: chats, saved answers, costs, approvals. They work on PostgreSQL and on SQLite (tests).
 ai_documents and ai_chunks (texts with vectors) need PostgreSQL with pgvector; app/ai/rag uses them with plain SQL.
-All of them are made by Alembic (0004).
+All of them are made by Alembic (0004, 0005).
 """
 
 from datetime import UTC, datetime

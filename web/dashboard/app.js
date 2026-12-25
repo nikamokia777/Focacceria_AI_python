@@ -775,6 +775,11 @@ function showTasksSide(on) {
   TasksSide.show(on, { lang: S.lang, href: PAGE === "main" ? "/dashboard/" + location.search + "#tasks" : "#tasks" });
 }
 
+// the assistant's icon and chat (assistant.js), when it is switched on at the server
+function showAssistant(on) {
+  if (window.Assistant) Assistant.show(!!(on && S.assistant), { lang: S.lang, role });
+}
+
 // salaries seen in the bank (salaries.js); on failure { people: [], error } — the typed amounts are used then
 async function loadSalaries(fresh = false) {
   if (S.sal && !S.sal.error && !fresh && Date.now() - S.sal._got < 10 * 60e3) return S.sal;
@@ -915,7 +920,7 @@ function pickRole(r) {
   $$("#login [name=username]").forEach(i => (i.value = r)); // so the browser remembers one password for each person
 }
 function showCard(id) {
-  showTasksSide(false); $("#app").hidden = true; $("#login").hidden = false;
+  showTasksSide(false); showAssistant(false); $("#app").hidden = true; $("#login").hidden = false;
   $("#loginForm").hidden = id !== "loginForm"; $("#pwForm").hidden = id !== "pwForm";
   applyStatic(); $("#loginRoles").setAttribute("aria-label", t("role")); pickRole(role);
 }
@@ -926,7 +931,7 @@ function showApp() { $("#login").hidden = true; $("#app").hidden = false; route(
 async function enter() {
   const { body } = await request("/api/me");
   if (!body.user) return showLogin();
-  pickRole(body.user.role);
+  pickRole(body.user.role); S.assistant = !!body.assistant;
   body.user.mustChange ? showNewPassword() : showApp();
 }
 async function logout() {
@@ -942,7 +947,7 @@ function route() {
     applyStatic();
     if (moved) scrollTo(0, 0);
     const p = render();
-    showTasksSide(true);
+    showTasksSide(true); showAssistant(true);
     return p;
   };
   moved && window.Motion ? Motion.go(draw) : draw();
@@ -4827,7 +4832,7 @@ function boot() {
     const err = $("#loginErr"); err.hidden = true;
     if (DEMO) { showApp(); return; }
     const { res, body } = await request("/api/login", { method: "POST", body: { role, password: $("#loginPass").value } });
-    if (res.ok) { $("#loginPass").value = ""; body.mustChange ? showNewPassword() : showApp(); return; }
+    if (res.ok) { $("#loginPass").value = ""; body.mustChange ? showNewPassword() : enter().catch(showApp); return; }
     const code = body.error;
     err.textContent = code === "wrong" ? t("wrong_password") : code === "too_many" ? t("too_many") : code === "not_set" ? t("not_set") : (code || "HTTP " + res.status);
     err.hidden = false;
@@ -4840,7 +4845,7 @@ function boot() {
     $("#pwErr").hidden = true;
     if (f.new.value !== f.again.value) return say("pw_mismatch");
     const { res, body } = await request("/api/password", { method: "POST", body: { current: f.current.value, new: f.new.value } });
-    if (res.ok) { e.target.reset(); $("#pwForm").hidden = true; showApp(); return; }
+    if (res.ok) { e.target.reset(); $("#pwForm").hidden = true; enter().catch(showApp); return; }
     if (res.status === 401) return showLogin();
     say(body.error === "too_many" ? "too_many" : ["wrong", "too_short", "too_long", "same"].includes(body.error) ? "pw_" + body.error : "save_failed");
   });

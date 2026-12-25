@@ -1,6 +1,7 @@
 """The search in PostgreSQL: the app guide, roles, words, vectors, and the index with 50,000 pieces. Needs TEST_PG_URL (see conftest.py)."""
 
 import asyncio
+import os
 import json
 import time
 
@@ -163,10 +164,11 @@ def test_a_talk_survives_a_restart(pg_url, tmp_path):
     assert start("რეიტინგები") == ["ვალები", "რეიტინგები"]
 
 
-N, QUERIES = 50_000, 20
+# 50,000 pieces take about five minutes: BIG_INDEX=1, before a hand-over and after any change to the index or the search
+N, QUERIES = 50_000 if os.environ.get("BIG_INDEX") else 10_000, 100
 
 
-async def test_50_000_pieces_the_index_is_used_and_finds_what_a_full_search_finds(pg):
+async def test_with_many_pieces_the_index_is_used_and_finds_what_a_full_search_finds(pg):
     """At least 95% of the ten nearest, also when a filter leaves only a twentieth of the pieces.
     The vectors are made in the database: a subject, a side subject and noise, close to how real texts are spread."""
     async with pg.db.engine.connect() as c:
@@ -182,6 +184,7 @@ async def test_50_000_pieces_the_index_is_used_and_finds_what_a_full_search_find
                     FROM generate_series(0, 2999) g(id)""")
         await do("CREATE UNIQUE INDEX ON parts (id)")
         await do("ANALYZE parts")
+        index = (await do("SELECT pg_get_indexdef('ix_ai_chunks_embedding'::regclass)")).scalar_one()
         await do("DROP INDEX ix_ai_chunks_embedding")
         mix = "(a.v + b.v + n.v)"
         await do(f"""INSERT INTO ai_chunks (document_id, ordinal, content, token_count, content_hash, embedding, embedding_model)
@@ -194,12 +197,12 @@ async def test_50_000_pieces_the_index_is_used_and_finds_what_a_full_search_find
         started = time.monotonic()
         await do("SET maintenance_work_mem = '800MB'")
         await do("SET max_parallel_maintenance_workers = 7")
-        await do("CREATE INDEX ix_ai_chunks_embedding ON ai_chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)")
+        await do(index)
         print(f"index built in {time.monotonic() - started:.0f} s")
         await do("ANALYZE ai_chunks")
         await do("ANALYZE ai_documents")
         vectors = [r[0] for r in await do(f"""SELECT {mix}::text FROM generate_series(1, {QUERIES}) q
-                                              JOIN parts a ON a.id = q * 7 JOIN parts b ON b.id = 300 + q * 11 JOIN parts n ON n.id = 1000 + q * 13""")]
+                                              JOIN parts a ON a.id = q * 7 % 300 JOIN parts b ON b.id = 300 + q * 11 % 700 JOIN parts n ON n.id = 1000 + q * 13 % 2000""")]
         await c.commit()
         from datetime import date
 

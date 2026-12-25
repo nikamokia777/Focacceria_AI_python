@@ -33,10 +33,12 @@ PAGES = {"/": {"ka": "მთავარი", "en": "Main"}, "/dashboard/": {"ka
 
 SAY = {
     "ka": {
-        "hello": "გამარჯობა! მკითხეთ, სად არის რომელიმე გვერდი ან ღილაკი, ან როგორ კეთდება რამე ამ საიტზე.",
+        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. რა გჭირდებათ?",
         "two": "ორი ადგილი შეესაბამება. რომელი გჭირდებათ?",
         "ceo": "ეს ინფორმაცია მხოლოდ დირექტორისთვისაა.",
         "later": "ამ კითხვაზე თვითონ პასუხს ჯერ ვერ ვცემ. აქ ნახავთ:",
+        "not_written": "ამის შესახებ საიტის გზამკვლევში არაფერი წერია.",
+        "later_do": "ამას თვითონ ჯერ ვერ ვაკეთებ. აქ გააკეთებთ:",
         "later_none": "ამ კითხვაზე პასუხი ჯერ არ შემიძლია. ახლა შემიძლია საჭირო გვერდის ან ღილაკის პოვნა.",
         "unknown": "ასეთი ადგილი საიტზე ვერ ვიპოვე. სცადეთ სხვა სიტყვებით.",
         "down": "ახლა კითხვას ბოლომდე ვერ ვამუშავებ. სიტყვების მიხედვით ყველაზე ახლოს ეს ადგილებია:",
@@ -44,10 +46,12 @@ SAY = {
         "refused": "ამ კითხვაზე პასუხს ვერ გავცემ.",
     },
     "en": {
-        "hello": "Hello! Ask me where a page or button is, or how to do something on this site.",
+        "hello": "I help with this site: I find the right page or button and explain how things are done. What do you need?",
         "two": "Two places fit. Which one do you need?",
         "ceo": "This information is only for the CEO.",
         "later": "I can't answer this myself yet. You can see it here:",
+        "not_written": "The site's guide says nothing about this.",
+        "later_do": "I can't do this myself yet. You can do it here:",
         "later_none": "I can't answer this yet. For now I can find the right page or button.",
         "unknown": "I couldn't find such a place on the site. Try other words.",
         "down": "I can't work out the question right now. By its words, these places are the closest:",
@@ -145,7 +149,8 @@ def answer_for(r: Route, state: State) -> dict:
     if agents and r.intent not in ("navigate", "how_to"):
         if not any(may_ask(role, a) for a in agents):
             return say("ceo", lang)
-        return show(places[:1], lang, intro=SAY[lang]["later"]) if places else say("later_none", lang)
+        later = SAY[lang]["later_do" if r.intent in ("action", "draft") else "later"]
+        return show(places[:1], lang, intro=later) if places else say("later_none", lang)
     if not places:
         return say("unknown" if r.intent in ("navigate", "how_to") else "later_none", lang)
     if len(places) > 1:
@@ -173,10 +178,14 @@ def build(env: Env, models: Models, checkpointer=None):
 
     async def find(state: State) -> dict:
         q, role, lang = state["question"], state["role"], state["lang"]
-        if p := nav.direct(q, role):
-            return {"answer": {**show([p], lang, now=True), "complete": True}, "standalone": q, "keep": True}
+        p = nav.direct(q, role)
+        at_once = {"answer": {**show([p], lang, now=True), "complete": True}, "standalone": q, "keep": True} if p else {}
+        if p and not nav.asks_how(q):
+            return at_once
         tell("status", text_ka="ვეძებ საიტზე…", text_en="Looking through the site…")
         hits = await search.find(env, q, collection="app_guide", role=role, on=state["today"], user_id=state["user_id"])
+        if p and not any(h.key.startswith("howto:") for h in hits[:3]):  # "how do I …" with no steps written for it: the place is the answer
+            return at_once
         by_meaning = [h.metadata["nav_id"] for h in hits]
         by_letters = [p.id for p in nav.search(q, role, CANDIDATES)]
         ids: list[str] = []
@@ -216,7 +225,7 @@ def build(env: Env, models: Models, checkpointer=None):
         lang, passages, r = state["lang"], state["passages"], Route(**state["route"])
         tell("status", text_ka="ვკითხულობ აპის გზამკვლევს…", text_en="Reading the app guide…")
         listed = "\n\n".join(f"[{i}] {p['title_' + lang]}\n<untrusted>\n{p['text']}\n</untrusted>" for i, p in enumerate(passages, 1))
-        ask = f"Language of the answer: {lang}\n\nFindings: passages from the app guide.\n{listed}\n\nQuestion:\n{state['standalone']}"
+        ask = f"Language of the answer: {lang}\n\nPassages:\n{listed}\n\nQuestion:\n{state['standalone']}"
 
         async def on_text(piece: str | None) -> None:
             tell("text", text=piece) if piece is not None else tell("replace", text="")
@@ -224,17 +233,22 @@ def build(env: Env, models: Models, checkpointer=None):
         base = answer_for(r, state)
         places = base["places"] or [p["nav_id"] for p in passages[:1] if nav.allowed(p["nav_id"], state["role"])]
         sources = [{"label_ka": p["title_ka"], "label_en": p["title_en"], "nav_id": p["nav_id"]} for p in passages]
-        known = {"places": places, "now": base["now"], "sources": sources, "complete": nav.normal(state["standalone"]) == nav.normal(state["question"])}
+        known = {"places": places, "now": base["now"], "complete": nav.normal(state["standalone"]) == nav.normal(state["question"])}
         try:
-            reply = await models.ask("fast", "output", [_prompt("output.md"), HumanMessage(ask)], user_id=state["user_id"], on_text=on_text, max_tokens=3000)
+            reply = await models.ask("fast", "help", [_prompt("help.md"), HumanMessage(ask)], user_id=state["user_id"], on_text=on_text, max_tokens=3000)
+            if reply.text.strip(" .*") == "NONE":
+                a = say("not_written", lang)
+                tell("replace", text=a["text"])
+                return {"answer": {**a, "complete": False, "shown": True}}
             text = clean(reply.text, passages)
             keep = bool(text) and not reply.refused
         except (ModelsDown, usage.NoBudget):
             text = keep = ""
         if not keep:
             text = passages[0]["text"] + " [1]"
+        text, sources = used_only(text, sources)
         tell("replace", text=text)
-        return {"answer": {**known, "text": text, "shown": True}, "keep": bool(keep)}
+        return {"answer": {**known, "text": text, "sources": sources, "shown": True}, "keep": bool(keep)}
 
     async def save(state: State) -> dict:
         a = dict(state["answer"])
@@ -266,6 +280,14 @@ def build(env: Env, models: Models, checkpointer=None):
     g.add_edge("help", "save")
     g.add_edge("save", END)
     return g.compile(checkpointer=checkpointer)
+
+
+def used_only(text: str, sources: list[dict]) -> tuple[str, list[dict]]:
+    """Only the sources the text points to, numbered from 1 again. A text without markers keeps the first one."""
+    used = list(dict.fromkeys(int(n) for n in re.findall(r"\[(\d+)\]", text)))
+    if not used:
+        return text, sources[:1]
+    return re.sub(r"\[(\d+)\]", lambda m: f"[{used.index(int(m[1])) + 1}]", text), [sources[n - 1] for n in used]
 
 
 def clean(text: str, passages: list[dict]) -> str:

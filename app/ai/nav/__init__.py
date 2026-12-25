@@ -75,8 +75,6 @@ def allowed(nav_id: str | None, role: str) -> Place | None:
 FILLER = set("""სად სადაა სადაც არის არიან ვნახო ვნახავ ვიპოვო ვიპოვი ჩანს გახსენი გამიხსენი გახსენით გახსნა გავხსნა მაჩვენე მანახე მაჩვენეთ გადამიყვანე
 გადადი გადავიდე შევიდე მინდა მჭირდება როგორ შემიძლია შეიძლება გთხოვ გთხოვთ ჩანართი ჩანართში გვერდი გვერდზე ეს და
 where is are the a an open show me go to take find see can could i you how do does please page tab want need get my our section""".split())
-GO = set("""სად სადაა სადაც გახსენი გამიხსენი გახსენით გახსნა გავხსნა მაჩვენე მანახე მაჩვენეთ გადამიყვანე გადადი გადავიდე შევიდე ვიპოვო
-where open show go find""".split())
 
 
 def normal(text: str) -> str:
@@ -97,8 +95,8 @@ def _core(text: str) -> str:
     return " ".join(w for w in normal(text).split() if w not in FILLER)
 
 
-def wants_to_go(question: str) -> bool:
-    return bool(GO & set(normal(question).split()))
+def asks_how(question: str) -> bool:
+    return bool({"როგორ", "how"} & set(normal(question).split()))
 
 
 def _grams(text: str) -> Counter:

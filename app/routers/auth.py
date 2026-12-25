@@ -37,7 +37,7 @@ async def logout(request: Request, env: Env = Depends(get_env)):
 
 @router.get("/me")
 async def me(request: Request, env: Env = Depends(require_user)):
-    return ok({"user": auth.public(request.state.user)})
+    return ok({"user": auth.public(request.state.user), "assistant": env.ai is not None})
 
 
 @router.post("/password")

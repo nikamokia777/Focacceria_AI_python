@@ -1923,10 +1923,10 @@ function OrdersTab({
   }), !list.length && React.createElement(Empty, null, products.length ? t.noProducts : t.noProductsYet))), React.createElement("div", {
     className: "card order-panel"
   }, React.createElement("div", {
-    className: "order-panel-head",
-    "data-assist": "pricecheck.orders.send"
+    className: "order-panel-head"
   }, React.createElement("div", {
-    className: "strong big"
+    className: "strong big",
+    "data-assist": order.items.length ? undefined : "pricecheck.orders.send" // nothing to send yet: only the title
   }, t.order), order.items.length > 0 && React.createElement("button", {
     className: "btn-danger-outline",
     onClick: () => confirm(t.clearConfirm) && orderOps([{
@@ -1971,7 +1971,8 @@ function OrdersTab({
         productId: it.productId
       }])
     })), React.createElement("div", {
-      className: "order-group-actions"
+      className: "order-group-actions",
+      "data-assist": "pricecheck.orders.send"
     }, allSent && lastSent && React.createElement("div", {
       className: "sent-note"
     }, t.sentAt(fmtDate(lastSent))), !allSent && someSent && React.createElement("div", {
@@ -4107,6 +4108,11 @@ function MyTab({
   const [only, setOnly] = useState("");
   const [open, setOpen] = useState("");
   const [importing, setImporting] = useState(false);
+  useEffect(() => {
+    const close = () => setImporting(false);
+    addEventListener("close-windows", close);
+    return () => removeEventListener("close-windows", close);
+  }, []);
   const [sub, setSub] = useState("");
   const [xlBusy, setXlBusy] = useState(false);
   const [part, setPart] = useState("stock");
@@ -5058,12 +5064,14 @@ function App() {
   const checkSession = useCallback(async () => {
     try {
       const s = await api("/api/session");
-      const user = s.authed ? (await api("/api/me")).user : null;
+      const me = s.authed ? await api("/api/me") : {};
+      const user = me.user || null;
       setSession({
         loading: false,
         authed: !!s.authed && !user.mustChange,
         mustChange: !!user && user.mustChange,
         user,
+        assistant: !!me.assistant,
         passwordSet: !!s.passwordSet
       });
     } catch {
@@ -5099,6 +5107,12 @@ function App() {
       lang
     });
   }, [session.authed, lang]);
+  useEffect(() => {
+    if (window.Assistant) window.Assistant.show(!!(session.authed && session.assistant), {
+      lang,
+      role: session.user ? session.user.role : ""
+    });
+  }, [session.authed, session.assistant, session.user, lang]);
   const loadAll = useCallback(async () => {
     const [p, o, l, s] = await guard(() => Promise.all([api("/api/base-prices"), api("/api/order"), api("/api/log"), api("/api/settings")]));
     setProducts(p.items || []);
@@ -5158,6 +5172,7 @@ function App() {
         else return false;
         return true;
       },
+      close() { setModal(null); setShowSettings(false); dispatchEvent(new Event("close-windows")); }, // a window left open would cover the place
     };
   }, []);
   const takeProducts = r => {
