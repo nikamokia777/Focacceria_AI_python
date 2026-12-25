@@ -51,13 +51,8 @@ def get_env(request: Request) -> Env:
 
 
 def client_ip(request: Request) -> str:
-    """The visitor's address. Behind Cloudflare or a proxy the first X-Forwarded-For address is the real one."""
-    for h in ("CF-Connecting-IP", "X-Real-IP"):
-        if request.headers.get(h):
-            return request.headers[h]
-    fwd = request.headers.get("X-Forwarded-For", "")
-    if fwd:
-        return fwd.split(",")[0].strip()
+    """The visitor's address. Caddy writes the real one into X-Forwarded-For and uvicorn (--proxy-headers) puts it here.
+    Headers such as CF-Connecting-IP are not read: the site isn't behind Cloudflare, so a visitor could write anything in them."""
     return request.client.host if request.client else "unknown"
 
 

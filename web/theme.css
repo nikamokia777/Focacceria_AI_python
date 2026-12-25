@@ -228,6 +228,14 @@ button.pill:hover{filter:brightness(.94)}
 .small{font-size:14px}
 .loading{color:var(--text-2)}
 .login-card h1{font-size:26px}
+.roles{display:grid;grid-template-columns:1fr 1fr;margin:0 0 14px;overflow:visible}
+.login-card .roles{margin:0}
+:is(.login-card,.login) .roles{background:var(--tint)}
+.hidden-name{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.pw-why{margin:0;color:var(--text-2);font-size:15px}
+.user-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.user-row .grow{min-width:140px}
+.pw-form{display:grid;gap:10px;margin:10px 0 4px;max-width:360px}
 
 /* tick boxes */
 .task-list li{list-style:none}

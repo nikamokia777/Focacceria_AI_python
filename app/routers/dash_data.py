@@ -1,7 +1,7 @@
 """Dashboard typed data (fixed costs, variable costs, ratings, tasks, staff …) and the PDF files of fixed-cost providers.
 
-GET  /api/dash/data/<key>  → { value, at }
-PUT  /api/dash/data/<key>  { value, loadedAt? }
+GET  /api/dash/data/<key>  → { value, at, version }
+PUT  /api/dash/data/<key>  { value, loadedAt?, version?, page? } → { ok, version }, or 409 { error: "conflict", by }
 POST /api/dash/files?name=…   body = the PDF itself → { id, name, size, at }
 GET  /api/dash/files/<id>[?name=…]   ·   DELETE /api/dash/files/<id>
 """
@@ -17,7 +17,7 @@ from app.core.dash import dash_router
 from app.core.deps import require_login
 from app.core.env import Env
 from app.core.js import now_iso
-from app.core.kv import dumps
+from app.core.kv import Conflict, dumps, version_of
 from app.core.web import err, ok, read_json
 from app.services.bank import bump_version
 
@@ -39,7 +39,9 @@ def file_name(s) -> str:
 async def get_data(key: str, env: Env = Depends(require_login)):
     if key not in DATA_KEYS:
         return err("Not found", 404)
-    return ok({"value": await env.kv.get("dash:data:" + key, "json"), "at": now_iso()})
+    at = now_iso()  # before reading: what the bot adds from now on is newer than this page
+    value, meta = await env.kv.get_with_meta("dash:data:" + key, "json")
+    return ok({"value": value, "at": at, "version": version_of(meta)})
 
 
 @router.put("/data/{key}")
@@ -56,12 +58,18 @@ async def put_data(key: str, request: Request, env: Env = Depends(require_login)
     if key == "tasks":
         # The Telegram bot adds tasks while a page may be open with an older list: keep what the bot added or
         # changed after that page loaded (body.loadedAt). Done under the key's lock, so nothing is lost.
-        await env.kv.update(kv_key, lambda current: keep_bot_tasks(current, body), kind="json")
+        def change(current):
+            return keep_bot_tasks(current, body)
     else:
-        await env.kv.put(kv_key, text)
+        def change(_):
+            return text
+    try:
+        _, version = await env.kv.save_from_page(kv_key, change, body.get("version"), body.get("page"), request.state.user.name)
+    except Conflict as e:
+        return err("conflict", 409, by=e.by)
     if key == "staff":
         await bump_version(env)  # Debts leaves employees' salaries out
-    return ok({"ok": True})
+    return ok({"ok": True, **({"version": version} if "version" in body else {})})
 
 
 def keep_bot_tasks(current, body: dict):

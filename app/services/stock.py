@@ -313,7 +313,8 @@ async def current_my(env: Env, pid: str):
 
 # ── alarms ───────────────────────────────────────────────────────────────────
 async def group_chat_id(env: Env):
-    return env.settings.GROUP_CHAT_ID or await env.kv.get("group_chat_id")
+    """Only from the settings: a group the bot is added to must not take over the alarms."""
+    return env.settings.GROUP_CHAT_ID.strip() or None
 
 
 async def check_stock_alarms(env: Env, data: dict) -> str:

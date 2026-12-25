@@ -13,13 +13,13 @@ const STR = {
     title: "დავალებები", daily: "ყოველდღიური", overall: "ზოგადი", full: "სრული სია", add: "დამატება",
     ph_daily: "დღიური დავალება", ph_overall: "ზოგადი დავალება", type: "დავალების ტიპი", who: "პასუხისმგებელი", due: "ვადა", today: "დღეს", tomorrow: "ხვალ", need: "ჩაწერეთ დავალება", none: "დავალებები ჯერ არ არის", none_open: "ღია დავალება არ არის",
     check: "შესამოწმებელი", late: "ვადა გასულია", open: "დავალებების გახსნა", close: "დავალებების დახურვა", left: "დარჩენილია",
-    loading: "იტვირთება…", load_err: "დავალებები ვერ ჩაიტვირთა", save_err: "ვერ შეინახა", retry: "თავიდან",
+    loading: "იტვირთება…", load_err: "დავალებები ვერ ჩაიტვირთა", save_err: "ვერ შეინახა", conflict: "სია ამასობაში სხვამ შეცვალა. ბოლო ცვლილება არ შენახულა, გაიმეორეთ.", retry: "თავიდან",
   },
   en: {
     title: "Tasks", daily: "Daily", overall: "Overall", full: "Full list", add: "Add",
     ph_daily: "New daily task", ph_overall: "New overall task", type: "Task type", who: "Assignee", due: "Due", today: "Today", tomorrow: "Tomorrow", need: "Write the task first", none: "No tasks yet", none_open: "No open tasks",
     check: "Needs to check", late: "Overdue", open: "Open tasks", close: "Close tasks", left: "left",
-    loading: "Loading…", load_err: "Couldn't load the tasks", save_err: "Couldn't save", retry: "Try again",
+    loading: "Loading…", load_err: "Couldn't load the tasks", save_err: "Couldn't save", conflict: "Someone else changed the list. Your last change was not saved, please make it again.", retry: "Try again",
   },
 };
 
@@ -134,9 +134,10 @@ function people(data) {
 
 // ── loading and saving when the page has none of its own (PriceCheck) ──
 const own = (() => {
-  let data = null, at = 0, loadedAt = "", timer = null, edits = 0, busy = 0;
+  let data = null, at = 0, loadedAt = "", version, timer = null, edits = 0, busy = 0;
+  const page = Date.now().toString(36) + Math.random().toString(36).slice(2);
   const put = keepalive => fetch("/api/dash/data/tasks", {
-    method: "PUT", credentials: "same-origin", keepalive, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: data, loadedAt }),
+    method: "PUT", credentials: "same-origin", keepalive, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: data, loadedAt, version, page }),
   });
   window.addEventListener("pagehide", () => { if (timer) { clearTimeout(timer); timer = null; put(true).catch(() => {}); } });
   return {
@@ -148,7 +149,7 @@ const own = (() => {
       if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
       const b = await r.json();
       if (data && edits !== before) return data; // changed here meanwhile: ours is newer
-      data = b.value || { daily: [], overall: [] }; at = Date.now(); loadedAt = b.at || "";
+      data = b.value || { daily: [], overall: [] }; at = Date.now(); loadedAt = b.at || ""; version = b.version;
       return data;
     },
     save() {
@@ -156,7 +157,12 @@ const own = (() => {
       clearTimeout(timer);
       timer = setTimeout(async () => {
         timer = null; busy++;
-        try { const r = await put(false); if (!r.ok) throw new Error("HTTP " + r.status); fail(""); }
+        try {
+          const r = await put(false);
+          if (r.status === 409) { data = null; at = 0; clearTimeout(timer); timer = null; fail("conflict"); refresh(); }
+          else if (!r.ok) throw new Error("HTTP " + r.status);
+          else { version = (await r.json()).version; fail(""); }
+        }
         catch (_) { at = 0; fail("save_err"); }
         busy--;
       }, 400);

@@ -13,7 +13,7 @@ import re
 
 from app.core.env import Env
 from app.core.js import clip, now_iso, num, random_id, to_fixed, to_num, truthy
-from app.core.kv import SKIP
+from app.core.kv import SKIP, version_of
 
 PRICES_KEY = "base_prices"
 SETTINGS_KEY = "settings"
@@ -27,6 +27,12 @@ NET_UNITS = ["კგ", "ლ", "ც"]
 async def load_base_prices(env: Env) -> list:
     lst = await env.kv.get(PRICES_KEY, "json")
     return lst if isinstance(lst, list) else []
+
+
+async def load_products(env: Env) -> tuple[list, int]:
+    """The list and its version, which the page sends back when it saves."""
+    lst, meta = await env.kv.get_with_meta(PRICES_KEY, "json")
+    return (lst if isinstance(lst, list) else []), version_of(meta)
 
 
 def clean_product(p: dict, i: int = 0) -> dict:
@@ -52,6 +58,11 @@ def clean_product(p: dict, i: int = 0) -> dict:
 
 
 async def save_base_prices(env: Env, items: list) -> list:
+    return (await save_products(env, items))[0]
+
+
+async def save_products(env: Env, items: list, version=None, page=None, by: str = "") -> tuple[list, int]:
+    """Saves the whole list. Raises Conflict when somebody else saved it after this page had loaded it."""
     clean = [
         clean_product(p, i)
         for i, p in enumerate(x for x in items if isinstance(x, dict) and isinstance(x.get("name"), str) and x["name"].strip())
@@ -64,8 +75,7 @@ async def save_base_prices(env: Env, items: list) -> list:
             p["id"] = nxt
             nxt += 1
         seen.add(p["id"])
-    await env.kv.put(PRICES_KEY, clean)
-    return clean
+    return await env.kv.save_from_page(PRICES_KEY, lambda _: clean, version, page, by)
 
 
 # ── Settings ─────────────────────────────────────────────────────────────────

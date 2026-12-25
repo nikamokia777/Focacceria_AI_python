@@ -113,8 +113,11 @@ class FakeTelegram:
 
 async def bot_env(make_env_with, **over):
     fake = FakeTelegram()
-    env = await make_env_with(fake, TELEGRAM_BOT_TOKEN="123:abc", **over)
+    env = await make_env_with(fake, **{"TELEGRAM_BOT_TOKEN": "123:abc", "GROUP_CHAT_ID": "-100", **over})
     return env, fake
+
+
+IN_GROUP = {"message_id": 9, "chat": {"id": -100, "type": "group"}}  # Telegram sends the message a button is under
 
 
 async def deliver(env, client, update: dict, secret: str | None = None):
@@ -175,7 +178,7 @@ async def test_shopping_list_goes_to_the_order(make_env_with):
     assert [(i["productId"], i["qty"], i["unit"]) for i in order["items"]] == [(1, 2, "კგ"), (2, 3, "კგ")]
     text = fake.sent()[-1]["text"]
     assert TEXTS["ka"]["orderAdded"] in text and "ბანანი" in text
-    assert await env.kv.get("group_chat_id") == "-100"  # the group is remembered for Storage alarms (bug 1 kept, as agreed)
+    assert await env.kv.get("group_chat_id") is None  # bug 1 fixed in Phase 0: the group comes only from GROUP_CHAT_ID
 
 
 async def test_stock_alarm_approve_and_reject(make_env_with):
@@ -184,7 +187,7 @@ async def test_stock_alarm_approve_and_reject(make_env_with):
     item = {"id": "a1", "name": "ფქვილი", "unit": "კგ", "live": 2, "min": 5.5, "prio": "red", "link": {"id": 1}}
     token = await telegram.send_stock_alarm(env, -100, item)
     await env.kv.put(stock.ALARMS_KEY, {"a1": {"token": token, "state": "open"}})
-    cq = {"id": "q1", "from": {"id": 7, "first_name": "გიო"}, "data": f"sa:{token}"}
+    cq = {"id": "q1", "from": {"id": 7, "first_name": "გიო"}, "message": IN_GROUP, "data": f"sa:{token}"}
     await deliver(env, c, {"callback_query": cq})
     order = await store.load_order(env)
     assert order["items"][0]["productId"] == 1 and order["items"][0]["qty"] == 3.5
@@ -208,7 +211,7 @@ async def test_waybill_approve_reject_and_whatsapp(make_env_with):
                "baseIds": [], "rows": [{"n": "x", "s": "high"}]}
     await env.kv.put("pending:aaaaaaaaaaaa", pending)
     await env.kv.put("pending:bbbbbbbbbbbb", {**pending, "hasPhoto": False})
-    cq = {"id": "q1", "from": {"id": 7, "first_name": "ნინო"}, "data": "a:aaaaaaaaaaaa"}
+    cq = {"id": "q1", "from": {"id": 7, "first_name": "ნინო"}, "message": IN_GROUP, "data": "a:aaaaaaaaaaaa"}
     await deliver(env, c, {"callback_query": cq})
     rec = await store.get_log_record(env, "aaaaaaaaaaaa")
     assert rec["status"] == "approved" and rec["by"] == "ნინო"
@@ -239,6 +242,6 @@ async def test_my_storage_message_and_confirm(make_env_with):
     text = fake.sent()[-1]["text"]
     assert "<b>პომიდორი</b> — 3 კგ · 15 ₾ (5.00 ₾/კგ)" in text and "❓" in text
     token = fake.sent()[-1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"].split(":")[1]
-    await deliver(env, c, {"callback_query": {"id": "q", "from": {"id": 7, "first_name": "ნინო"}, "data": f"myA:{token}"}})
+    await deliver(env, c, {"callback_query": {"id": "q", "from": {"id": 7, "first_name": "ნინო"}, "message": IN_GROUP, "data": f"myA:{token}"}})
     tg = await mystorage.load_tg(env)
     assert [(b["item"], b["qty"], b["total"]) for b in tg["buys"]] == [("a2", 3, 15), (None, None, None)]

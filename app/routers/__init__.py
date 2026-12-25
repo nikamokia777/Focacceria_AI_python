@@ -1,11 +1,12 @@
 """One router per tab. The API paths are the same as the old Worker's, so the current pages work unchanged."""
 
-from app.routers import auth, bot, dash_data, debts, documents, employees, health, history, live, menu, monthly, orders, products, reports, storage
+from app.routers import auth, bot, dash_data, debts, documents, employees, health, history, live, menu, monthly, orders, products, reports, storage, users
 
 ROUTERS = [
     health.router,
     # PriceCheck and login
     auth.router,
+    users.router,
     products.router,
     orders.router,
     history.router,

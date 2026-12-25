@@ -169,6 +169,28 @@ const T = {
     logout: "გამოსვლა",
     close: "დახურვა",
     loginTitle: "შესვლა",
+    roles: { ceo: "დირექტორი", manager: "მენეჯერი" },
+    whoLogsIn: "ვინ შედის",
+    pwTitle: "ახალი პაროლი",
+    pwWhy: "გაგრძელებამდე აირჩიეთ პირადი პაროლი, მინიმუმ 12 სიმბოლო. ის მხოლოდ თქვენ უნდა იცოდეთ.",
+    pwCurrent: "ამჟამინდელი პაროლი",
+    pwNew: "ახალი პაროლი",
+    pwAgain: "გაიმეორეთ ახალი პაროლი",
+    pwChange: "პაროლის შეცვლა",
+    pwErr: { wrong: "ამჟამინდელი პაროლი არასწორია", too_short: "პაროლი მინიმუმ 12 სიმბოლო უნდა იყოს", too_long: "პაროლი ძალიან გრძელია", same: "ახალი პაროლი ძველისგან უნდა განსხვავდებოდეს", mismatch: "ახალი პაროლები არ ემთხვევა", bad_name: "ჩაწერეთ სახელი", manager_exists: "ერთი მენეჯერი უკვე ჩართულია. ჯერ ის გამორთეთ." },
+    account: "ანგარიში",
+    users: "მომხმარებლები",
+    usersHint: "მენეჯერი შედის საკუთარი პაროლით. პირველ პაროლს თქვენ აძლევთ და მენეჯერი მას პირველივე შესვლისას შეცვლის.",
+    userName: "სახელი",
+    firstPassword: "პირველი პაროლი (მინიმუმ 12 სიმბოლო)",
+    addManager: "მენეჯერის დამატება",
+    newPassword: "ახალი პაროლის მიცემა",
+    turnOff: "გამორთვა",
+    turnOn: "ჩართვა",
+    turnOffConfirm: n => `გამოირთოს „${n}“? ყველა მოწყობილობიდან მაშინვე გამოვა.`,
+    isOff: "გამორთულია",
+    mustChange: "პაროლი ჯერ არ შეუცვლია",
+    conflict: "ეს პროდუქტი ამასობაში სხვამ შეცვალა. თქვენი ვერსიის შესანახად კიდევ ერთხელ დააჭირეთ, ან დახურეთ ფანჯარა ახალი ვერსიის სანახავად.",
     password: "პაროლი",
     login: "შესვლა",
     wrongPassword: "პაროლი არასწორია",
@@ -239,7 +261,7 @@ const T = {
       autoOpt: "— ავტომატურად —",
       unlinkOpt: "— არ დაკავშირდეს —",
       changeLink: "შეცვლა",
-      noGroup: "Telegram-ის ჯგუფი ჯერ უცნობია — დაწერეთ ნებისმიერი შეტყობინება თანამშრომლების ჯგუფში, რომ ბოტმა დაიმახსოვროს.",
+      noGroup: "Telegram-ის ჯგუფი მითითებული არ არის. თანამშრომლების ჯგუფში გაგზავნეთ /chatid და მიღებული ნომერი პარამეტრებში GROUP_CHAT_ID-ად ჩაწერეთ.",
       invError: "ინვენტარიზაციის მონაცემი ვერ წავიკითხე: ",
       error: "Syrve-დან მონაცემი ვერ მივიღე: ",
       showing: (a, b) => `ნაჩვენებია ${a} / ${b} — დააზუსტეთ ძებნა`,
@@ -739,6 +761,28 @@ const T = {
     logout: "Log out",
     close: "Close",
     loginTitle: "Log in",
+    roles: { ceo: "CEO", manager: "Manager" },
+    whoLogsIn: "Who is logging in",
+    pwTitle: "New password",
+    pwWhy: "Before you continue, choose your own password of at least 12 characters. Only you should know it.",
+    pwCurrent: "Current password",
+    pwNew: "New password",
+    pwAgain: "New password again",
+    pwChange: "Change password",
+    pwErr: { wrong: "The current password is wrong", too_short: "The password needs at least 12 characters", too_long: "The password is too long", same: "The new password must be different from the old one", mismatch: "The new passwords don't match", bad_name: "Write a name", manager_exists: "One manager is already switched on. Switch that one off first." },
+    account: "Account",
+    users: "Users",
+    usersHint: "The manager logs in with their own password. You give the first one, and the manager changes it at the first login.",
+    userName: "Name",
+    firstPassword: "First password (at least 12 characters)",
+    addManager: "Add manager",
+    newPassword: "Give a new password",
+    turnOff: "Switch off",
+    turnOn: "Switch on",
+    turnOffConfirm: n => `Switch off “${n}”? They are logged out everywhere at once.`,
+    isOff: "Switched off",
+    mustChange: "Has not changed the password yet",
+    conflict: "Someone else changed this product in the meantime. Press again to keep your version, or close the window to see theirs.",
     password: "Password",
     login: "Log in",
     wrongPassword: "Wrong password",
@@ -809,7 +853,7 @@ const T = {
       autoOpt: "— automatic —",
       unlinkOpt: "— don't link —",
       changeLink: "change",
-      noGroup: "The Telegram group is not known yet — write any message in the employees' group so the bot remembers it.",
+      noGroup: "The Telegram group is not set. Send /chatid in the staff group and put the number into the settings as GROUP_CHAT_ID.",
       invError: "Could not read reconciliations: ",
       error: "Could not get data from Syrve: ",
       showing: (a, b) => `Showing ${a} of ${b} — narrow the search`,
@@ -1229,6 +1273,7 @@ class ApiError extends Error {
     this.status = status;
   }
 }
+const PAGE_ID = Date.now().toString(36) + Math.random().toString(36).slice(2); // two quick saves from this page are not a conflict
 async function api(path, body, method) {
   const res = await fetch(path, {
     method: method || (body !== undefined ? "POST" : "GET"),
@@ -1324,6 +1369,88 @@ function Empty({
     className: "empty"
   }, children);
 }
+const pwError = (t, code) => t.pwErr[code] || (code === "too_many" ? t.tooMany : t.connError);
+function PasswordInput({ label, value, onChange, auto, focus }) {
+  return React.createElement("label", { className: "field" }, React.createElement("span", { className: "field-label" }, label), React.createElement("input", {
+    className: "input", type: "password", value, autoComplete: auto, autoFocus: !!focus, required: true, onChange: e => onChange(e.target.value)
+  }));
+}
+function HiddenName({ role }) {
+  return React.createElement("input", { type: "text", name: "username", autoComplete: "username", className: "hidden-name", tabIndex: -1, "aria-hidden": true, readOnly: true, value: role });
+}
+function ChangePassword({ t, role, onDone, onCancel }) {
+  const [v, setV] = useState({ current: "", next: "", again: "" });
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = k => x => setV(o => ({ ...o, [k]: x }));
+  const submit = async e => {
+    e.preventDefault();
+    if (v.next !== v.again) return setErr(t.pwErr.mismatch);
+    setBusy(true);
+    setErr("");
+    try {
+      await api("/api/password", { current: v.current, new: v.next });
+      onDone();
+    } catch (er) {
+      setErr(pwError(t, er.message));
+      setBusy(false);
+    }
+  };
+  return React.createElement("form", { className: "pw-form", onSubmit: submit }, React.createElement(HiddenName, { role }),
+    React.createElement(PasswordInput, { label: t.pwCurrent, value: v.current, onChange: set("current"), auto: "current-password", focus: true }),
+    React.createElement(PasswordInput, { label: t.pwNew, value: v.next, onChange: set("next"), auto: "new-password" }),
+    React.createElement(PasswordInput, { label: t.pwAgain, value: v.again, onChange: set("again"), auto: "new-password" }),
+    err && React.createElement("div", { className: "error-text", role: "alert" }, err),
+    React.createElement("div", { className: "row" }, React.createElement("button", { className: "btn-dark", disabled: busy }, busy ? "…" : t.save),
+      React.createElement("button", { type: "button", className: "btn-outline", onClick: onCancel }, onCancel.label)));
+}
+function UsersSection({ t }) {
+  const [users, setUsers] = useState(null);
+  const [form, setForm] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    api("/api/users").then(r => setUsers(r.users)).catch(() => setErr(t.connError));
+  }, []);
+  const send = async (path, body) => {
+    setErr("");
+    try {
+      setUsers((await api(path, body)).users);
+      setForm(null);
+    } catch (er) {
+      setErr(pwError(t, er.message));
+    }
+  };
+  const managers = (users || []).filter(u => u.role === "manager");
+  const active = managers.some(u => u.active);
+  const submit = e => {
+    e.preventDefault();
+    if (form.id) send("/api/users/" + form.id, { password: form.password });else send("/api/users", { name: form.name, password: form.password });
+  };
+  return React.createElement(React.Fragment, null, React.createElement("div", { className: "section-title" }, t.users),
+    React.createElement("div", { className: "small muted hint" }, t.usersHint),
+    managers.map(u => React.createElement("div", { key: u.id, className: "user-row" },
+      React.createElement("div", { className: "grow" }, React.createElement("div", null, u.name), React.createElement("div", { className: "small muted" }, t.roles[u.role], !u.active ? " · " + t.isOff : u.mustChange ? " · " + t.mustChange : "")),
+      u.active && React.createElement("button", { className: "btn-outline", onClick: () => { setErr(""); setForm({ id: u.id, password: "" }); } }, t.newPassword),
+      u.active ? React.createElement("button", { className: "btn-danger-outline", onClick: () => confirm(t.turnOffConfirm(u.name)) && send("/api/users/" + u.id, { active: false }) }, t.turnOff)
+        : !active && React.createElement("button", { className: "btn-outline", onClick: () => send("/api/users/" + u.id, { active: true }) }, t.turnOn))),
+    users && !active && !form && React.createElement("button", { className: "btn-outline", style: { marginTop: 10 }, onClick: () => { setErr(""); setForm({ name: "", password: "" }); } }, t.addManager),
+    form && React.createElement("form", { className: "pw-form", onSubmit: submit },
+      !form.id && React.createElement("label", { className: "field" }, React.createElement("span", { className: "field-label" }, t.userName), React.createElement("input", { className: "input", autoFocus: true, autoComplete: "off", required: true, maxLength: 80, value: form.name, onChange: e => setForm({ ...form, name: e.target.value }) })),
+      React.createElement(PasswordInput, { label: t.firstPassword, value: form.password, onChange: x => setForm({ ...form, password: x }), auto: "new-password", focus: !!form.id }),
+      React.createElement("div", { className: "row" }, React.createElement("button", { className: "btn-dark" }, t.save), React.createElement("button", { type: "button", className: "btn-outline", onClick: () => { setForm(null); setErr(""); } }, t.cancel))),
+    err && React.createElement("div", { className: "error-text", role: "alert" }, err));
+}
+function AccountSection({ t, user }) {
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const cancel = Object.assign(() => setOpen(false), { label: t.cancel });
+  return React.createElement(React.Fragment, null, React.createElement("div", { className: "section-title" }, t.account),
+    React.createElement("div", { className: "user-row" }, React.createElement("div", { className: "grow" }, React.createElement("div", null, user.name), user.name !== t.roles[user.role] && React.createElement("div", { className: "small muted" }, t.roles[user.role])),
+      !open && React.createElement("button", { className: "btn-outline", onClick: () => { setSaved(false); setOpen(true); } }, t.pwChange)),
+    saved && React.createElement("div", { className: "ok-text" }, t.saved),
+    open && React.createElement(ChangePassword, { t, role: user.role, onDone: () => { setOpen(false); setSaved(true); }, onCancel: cancel }),
+    user.role === "ceo" && React.createElement(UsersSection, { t }));
+}
 function Login({
   t,
   lang,
@@ -1332,6 +1459,20 @@ function Login({
   onDone
 }) {
   const [pw, setPw] = useState("");
+  const [role, setRole] = useState(() => {
+    try {
+      return localStorage.getItem("login_role") === "manager" ? "manager" : "ceo";
+    } catch {
+      return "ceo";
+    }
+  });
+  const pick = r => {
+    setRole(r);
+    setErr("");
+    try {
+      localStorage.setItem("login_role", r);
+    } catch {}
+  };
   const [err, setErr] = useState(passwordSet ? "" : t.notSet);
   const [busy, setBusy] = useState(false);
   const submit = async e => {
@@ -1341,6 +1482,7 @@ function Login({
     setErr("");
     try {
       await api("/api/login", {
+        role,
         password: pw
       });
       onDone();
@@ -1365,7 +1507,13 @@ function Login({
     type: "button",
     className: "btn-ghost small",
     onClick: () => setLang(lang === "ka" ? "en" : "ka")
-  }, lang === "ka" ? "EN" : "ქა")), React.createElement("label", {
+  }, lang === "ka" ? "EN" : "ქა")), React.createElement("div", { className: "segmented roles", role: "group", "aria-label": t.whoLogsIn }, ["ceo", "manager"].map(r => React.createElement("button", {
+    key: r,
+    type: "button",
+    className: role === r ? "on" : "",
+    "aria-pressed": role === r,
+    onClick: () => pick(r)
+  }, t.roles[r]))), React.createElement(HiddenName, { role }), React.createElement("label", {
     className: "field-label"
   }, t.password), React.createElement("input", {
     className: "input",
@@ -4607,8 +4755,8 @@ function ProductModal({
         basePrice: num(String(p.basePrice).replace(",", ".")),
         netSize: num(String(p.netSize ?? "").replace(",", "."))
       });
-    } catch {
-      setErr(t.saveFailed);
+    } catch (er) {
+      setErr(er.message === "conflict" ? t.conflict : t.saveFailed);
       setBusy(false);
     }
   };
@@ -4617,8 +4765,8 @@ function ProductModal({
     setBusy(true);
     try {
       await onDelete(p);
-    } catch {
-      setErr(t.saveFailed);
+    } catch (er) {
+      setErr(er.message === "conflict" ? t.conflict : t.saveFailed);
       setBusy(false);
     }
   };
@@ -4746,6 +4894,7 @@ function SettingsModal({
   setLang,
   settings,
   saveSettings,
+  user,
   onLogout,
   onClose
 }) {
@@ -4778,7 +4927,7 @@ function SettingsModal({
   }, "⚙ ", t.settings), React.createElement("button", {
     className: "x-plain",
     onClick: onClose
-  }, "×")), React.createElement("div", {
+  }, "×")), user && React.createElement(AccountSection, { t, user }), React.createElement("div", {
     className: "section-title"
   }, t.accountant), React.createElement("label", {
     className: "field-label"
@@ -4879,9 +5028,12 @@ function App() {
   const checkSession = useCallback(async () => {
     try {
       const s = await api("/api/session");
+      const user = s.authed ? (await api("/api/me")).user : null;
       setSession({
         loading: false,
-        authed: !!s.authed,
+        authed: !!s.authed && !user.mustChange,
+        mustChange: !!user && user.mustChange,
+        user,
         passwordSet: !!s.passwordSet
       });
     } catch {
@@ -4895,6 +5047,7 @@ function App() {
   useEffect(() => {
     checkSession();
   }, [checkSession]);
+  const productsVersion = useRef(undefined);
   const guard = useCallback(async fn => {
     setSync("saving");
     try {
@@ -4906,6 +5059,7 @@ function App() {
         ...s,
         authed: false
       }));
+      if (err.message === "must_change_password") checkSession();
       setSync("error");
       throw err;
     }
@@ -4918,6 +5072,7 @@ function App() {
   const loadAll = useCallback(async () => {
     const [p, o, l, s] = await guard(() => Promise.all([api("/api/base-prices"), api("/api/order"), api("/api/log"), api("/api/settings")]));
     setProducts(p.items || []);
+    productsVersion.current = p.version;
     setOrder(o.order || {
       items: []
     });
@@ -4964,23 +5119,38 @@ function App() {
     window.scrollTo(0, 0);
     if (id === "orders" || id === "mistakes" || id === "history") refresh();
   };
-  const saveProducts = async list => {
-    const r = await guard(() => api("/api/base-prices", {
-      items: list
-    }));
+  const takeProducts = r => {
+    productsVersion.current = r.version;
     setProducts(r.items || []);
+    return r.items || [];
+  };
+  // change(list) gives the new list. When somebody else saved the list meanwhile, the same change is made on their newest
+  // list, unless they changed this very product: then the person decides (Conflict message in the window).
+  const saveProducts = async (id, change) => {
+    const send = list => guard(async () => takeProducts(await api("/api/base-prices", {
+      items: change(list),
+      version: productsVersion.current,
+      page: PAGE_ID
+    })));
+    try {
+      await send(products);
+    } catch (err) {
+      if (err.message !== "conflict") throw err;
+      const newest = await guard(async () => takeProducts(await api("/api/base-prices")));
+      const one = list => JSON.stringify(list.find(x => x.id === id));
+      if (id && one(products) !== one(newest)) throw err;
+      await send(newest);
+    }
   };
   const saveProduct = async p => {
-    let list;
-    if (p.id) list = products.map(x => x.id === p.id ? p : x);else list = [...products, {
+    await saveProducts(p.id, list => p.id && list.some(x => x.id === p.id) ? list.map(x => x.id === p.id ? p : x) : [...list, {
       ...p,
-      id: products.reduce((m, x) => Math.max(m, x.id), 0) + 1
-    }];
-    await saveProducts(list);
+      id: list.reduce((m, x) => Math.max(m, x.id), 0) + 1
+    }]);
     setModal(null);
   };
   const deleteProduct = async p => {
-    await saveProducts(products.filter(x => x.id !== p.id));
+    await saveProducts(p.id, list => list.filter(x => x.id !== p.id));
     setModal(null);
   };
   const orderOps = async ops => {
@@ -5014,7 +5184,9 @@ function App() {
     setShowSettings(false);
     setSession(s => ({
       ...s,
-      authed: false
+      authed: false,
+      mustChange: false,
+      user: null
     }));
   };
   const newProduct = type => setModal({
@@ -5036,17 +5208,18 @@ function App() {
   }, React.createElement("div", {
     className: "muted"
   }, t.loading));
+  if (session.mustChange) {
+    return React.createElement("div", { className: "login-wrap" }, React.createElement("div", { className: "card login" },
+      React.createElement("div", { className: "strong big" }, t.pwTitle), React.createElement("p", { className: "pw-why" }, t.pwWhy),
+      React.createElement(ChangePassword, { t, role: session.user.role, onDone: checkSession, onCancel: Object.assign(logout, { label: t.logout }) })));
+  }
   if (!session.authed) {
     return React.createElement(Login, {
       t: t,
       lang: lang,
       setLang: setLang,
       passwordSet: session.passwordSet,
-      onDone: () => setSession({
-        loading: false,
-        authed: true,
-        passwordSet: true
-      })
+      onDone: checkSession
     });
   }
   const openMistakes = log.filter(r => r.status === "rejected").length;
@@ -5138,6 +5311,7 @@ function App() {
     setLang: setLang,
     settings: settings,
     saveSettings: saveSettings,
+    user: session.user,
     onLogout: logout,
     onClose: () => setShowSettings(false)
   }));

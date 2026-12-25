@@ -26,11 +26,15 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_SECRET: str = ""
     # fix 5: the CEO is set here; „/start“ no longer makes the first person who writes the CEO
     CEO_CHAT_ID: str = ""
+    # the one staff group the bot works in, and where Storage alarms go (/chatid in the group shows its number)
     GROUP_CHAT_ID: str = ""
+    # people who may also write to the bot privately: their Telegram IDs, separated by commas (the CEO always may)
+    TELEGRAM_STAFF_IDS: str = ""
     BOT_LANG: str = ""
 
     # ── outside services ─────────────────────────────────────────────────────
     GEMINI_API_KEY: str = ""
+    AI_MODEL_PHOTO: str = "gemini-3.5-flash-lite"  # reads the waybill number from a photo
     RSGE_SERVICE_USER: str = ""
     RSGE_SERVICE_PASSWORD: str = ""
     COMPANY_TIN: str = ""

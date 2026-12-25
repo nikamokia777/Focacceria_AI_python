@@ -21,12 +21,24 @@ log = logging.getLogger("focacceria")
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
+
+def show_access_log() -> None:
+    """Who changed what ("manager#2 POST /api/order") goes to the container's log. Only this logger: others could print addresses with keys."""
+    access = logging.getLogger("focacceria.access")
+    access.setLevel(logging.INFO)
+    if not access.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+        access.addHandler(handler)
+
+
 def create_app(settings: Settings | None = None, env: Env | None = None) -> FastAPI:
     settings = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.env = env or make_env(settings)
+        show_access_log()
         scheduler = None
         if settings.RUN_JOBS:
             from app.jobs.scheduler import start_scheduler
@@ -41,7 +53,7 @@ def create_app(settings: Settings | None = None, env: Env | None = None) -> Fast
                 await app.state.env.http.aclose()
                 await app.state.env.db.close()
 
-    app = FastAPI(title="Focacceria", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(title="Focacceria", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     if env is not None:
         app.state.env = env
 

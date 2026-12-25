@@ -81,6 +81,10 @@ Save with Ctrl+O, Enter, Ctrl+X. Then:
 chmod 600 /opt/focacceria/.env
 ```
 
+`GROUP_CHAT_ID` must be filled in: the bot works only in that group. `TELEGRAM_STAFF_IDS` is optional (people who may write to the bot privately).
+
+The Gemini key must belong to a Google project with billing on (the paid tier): data sent with a free key may be used to improve Google's products.
+
 Keep `RUN_JOBS=false` until the switch-over from Cloudflare. Otherwise both sites would write to Telegram, Gmail and the bank at the same time.
 
 ## 5. Let GitHub reach the server

@@ -165,31 +165,42 @@ async def load_shelf(env: Env) -> dict:
     return (await env.kv.get(SHELF_KEY, "json")) or {}
 
 
+def waybill_number(v) -> str:
+    return normalize_waybill_number(v) or js_str(v or "")
+
+
+def once_per_number(items: dict) -> dict:
+    """The same waybill can be sent to the bot twice and approved twice, but its goods came once: the first approval counts."""
+    first: dict = {}
+    for tok, wb in items.items():
+        n = wb.get("n")
+        if n and (n not in first or (js_str(wb.get("at")), tok) < (js_str(items[first[n]].get("at")), first[n])):
+            first[n] = tok
+    return {tok: wb for tok, wb in items.items() if not wb.get("n") or first[wb["n"]] == tok}
+
+
 async def sync_approved(env: Env) -> dict:
-    """Copies new approvals from the bot's log; a waybill no longer approved there is dropped."""
+    """Copies new approvals from the bot's log; a waybill no longer approved there is dropped. Each waybill number counts once."""
     log = await load_log(env)
     result: dict = {}
 
     def change(saved):
-        items = dict((saved or {}).get("items") or {}) if isinstance(saved, dict) else {}
-        changed = False
+        before = dict((saved or {}).get("items") or {}) if isinstance(saved, dict) else {}
+        items = dict(before)
         for r in log:
             if r.get("kind") != "waybill" or not r.get("token"):
                 continue
             tok = r["token"]
-            if r.get("status") == "approved":
-                if tok in items:
-                    continue
-                items[tok] = {"n": normalize_waybill_number(r.get("number")) or js_str(r.get("number") or ""), "seller": r.get("seller") or "",
+            if r.get("status") != "approved":
+                items.pop(tok, None)
+            elif tok not in items:
+                items[tok] = {"n": waybill_number(r.get("number")), "seller": r.get("seller") or "",
                               "tin": r.get("sellerTin") or "", "at": to_local(env, r.get("decidedAt") or r.get("createdAt")),
                               "lines": [[js_str(x.get("n") or ""), js_str(x.get("c") or ""), UNIT_IDS.get(js_str(x.get("u") or "").strip()) or "",
                                          _num(x.get("q")), js_round(_num(x.get("p")) * _num(x.get("q")) * 100) / 100] for x in r.get("rows") or []]}
-                changed = True
-            elif tok in items:
-                del items[tok]
-                changed = True
+        items = once_per_number(items)
         result["items"] = items
-        return {"items": items} if changed else None
+        return {"items": items} if items.keys() != before.keys() else None
 
     await env.kv.update(WB_KEY, change)
     return result["items"]

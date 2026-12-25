@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings>=2.6",
     "httpx>=0.28",
     "apscheduler>=3.10,<4",
+    "argon2-cffi>=25.1",
 ]
 
 [dependency-groups]

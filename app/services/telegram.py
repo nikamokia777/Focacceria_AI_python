@@ -13,6 +13,9 @@ In the CEO's private chat: /start · /password <new>
 Changed on purpose (bug 5 of the report): the CEO is ONLY the chat in the CEO_CHAT_ID setting. Nobody becomes the CEO by
 being the first to write /start, and /resetceo no longer exists. /start from anyone while CEO_CHAT_ID is empty answers
 with their Chat ID, so the owner can copy it into the settings.
+
+Who may use it: everyone in the one group set in GROUP_CHAT_ID, and in a private chat the CEO and the people in
+TELEGRAM_STAFF_IDS. Anyone else only gets their own ID back. Every button counts once, also when two people tap together.
 """
 
 import asyncio
@@ -26,8 +29,9 @@ from urllib.parse import quote
 from app.core.env import Env
 from app.core.js import clean_number, js_round, js_str, now_iso, to_fixed, to_num
 from app.integrations.rsge import lookup_waybill, normalize_waybill_number
+from app.core.kv import SKIP
 from app.services import mystorage
-from app.services.auth import set_password
+from app.services.auth import AuthError, set_password
 from app.services.orders import match_product, parse_order_message
 from app.services.store import (apply_order_ops, get_log_record, load_base_prices, load_order, load_settings, patch_log,
                                 receive_order_items, to_whatsapp_number, upsert_log)
@@ -46,12 +50,18 @@ UNITS = {"1": "ცალი", "2": "კგ", "3": "გრ", "4": "ლ", "5": "�
 # Texts that changed with the CEO fix (bug 5); the rest come word for word from the old bot.
 NEW_TEXTS = {
     "ka": {
+        "noAccess": lambda uid: f"ეს ბოტი მხოლოდ ფოკაჩერიის თანამშრომლებისთვისაა.\nთქვენი ID: <code>{uid}</code>",
+        "noAccessTap": "ეს ბოტი მხოლოდ თანამშრომლებისთვისაა.",
+        "pwUsage": "გამოიყენეთ ასე:\n/password ახალი_პაროლი\n(12-დან 128 სიმბოლომდე)",
         "noCeo": "⚠️ დირექტორის ჩატი ჯერ არ არის მითითებული. დირექტორმა ბოტს პირად ჩატში /start უნდა გაუგზავნოს და მიღებული "
                  "ნომერი პარამეტრებში (CEO_CHAT_ID) ჩაწეროს.",
         "ceoNotSet": lambda cid: (f"დირექტორი პარამეტრებში ჯერ არ არის მითითებული.\nთქვენი Chat ID: <code>{cid}</code>\n"
                                   "თუ თქვენ ხართ დირექტორი, ეს ნომერი ჩაწერეთ .env ფაილში CEO_CHAT_ID-ად და გადატვირთეთ პროგრამა."),
     },
     "en": {
+        "noAccess": lambda uid: f"This bot is only for Focacceria's staff.\nYour ID: <code>{uid}</code>",
+        "noAccessTap": "This bot is only for staff.",
+        "pwUsage": "Use it like this:\n/password new_password\n(12 to 128 characters)",
         "noCeo": "⚠️ The CEO's chat is not set yet. The CEO should send /start to the bot in a private chat and put the number "
                  "it answers into the settings (CEO_CHAT_ID).",
         "ceoNotSet": lambda cid: (f"The CEO is not set in the settings yet.\nYour Chat ID: <code>{cid}</code>\n"
@@ -151,7 +161,7 @@ async def read_waybill_number(env: Env, b64: str, mime_type: str) -> str:
             "generationConfig": {"temperature": 0, "maxOutputTokens": 2000}}
     res, data = None, {}
     for attempt in range(3):
-        res = await env.http.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        res = await env.http.post(f"https://generativelanguage.googleapis.com/v1beta/models/{env.settings.AI_MODEL_PHOTO}:generateContent",
                                   params={"key": env.settings.GEMINI_API_KEY}, json=body)
         try:
             data = res.json()
@@ -297,6 +307,30 @@ def new_token() -> str:
 async def ceo_chat_id(env: Env) -> str | None:
     """Bug 5 fixed: only the CEO_CHAT_ID setting, never "whoever wrote /start first"."""
     return env.settings.CEO_CHAT_ID or None
+
+
+def may_use(env: Env, chat: dict | None) -> bool:
+    """The staff group, or a private chat with the CEO or a person on the list (a private chat has the person's own ID)."""
+    cid = js_str((chat or {}).get("id"))
+    if not cid:
+        return False
+    if chat.get("type") == "private":
+        return cid in {env.settings.CEO_CHAT_ID.strip(), *(x.strip() for x in env.settings.TELEGRAM_STAFF_IDS.split(","))}
+    return cid == env.settings.GROUP_CHAT_ID.strip()
+
+
+async def claim(env: Env, key: str, status: str, ttl: int, **fields) -> dict | None:
+    """Takes an open question by changing its status under the key's lock. None when somebody was faster: only one tap counts."""
+    out: dict = {}
+
+    def change(p):
+        if not isinstance(p, dict) or p.get("status") != "open":
+            return SKIP
+        out["p"] = {**p, "status": status, **fields}
+        return out["p"]
+
+    await env.kv.update(key, change, ttl=ttl)
+    return out.get("p")
 
 
 # ── Waybills ─────────────────────────────────────────────────────────────────
@@ -449,6 +483,9 @@ async def handle_callback(env: Env, cq: dict) -> None:
     t = texts(env)
     parts = js_str(cq.get("data") or "").split(":")
     action, token = parts[0], (parts[1] if len(parts) > 1 else None)
+    if not may_use(env, (cq.get("message") or {}).get("chat")):
+        await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["noAccessTap"], "show_alert": True})
+        return
     if action in ("an", "dn"):
         return await handle_ceo_no(env, cq, action[0], token)
     if action in ("sa", "sr"):
@@ -460,10 +497,12 @@ async def handle_callback(env: Env, cq: dict) -> None:
     if not pending:
         await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["expired"], "show_alert": True})
         return
-    if pending.get("status") != "open":
-        await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["already"], "show_alert": True})
-        return
     name = display_name(cq.get("from"))
+    if action in ("a", "r"):
+        pending = await (claim(env, key, "approved", LINK_TTL, by=name) if action == "a" else claim(env, key, "awaiting_comment", PENDING_TTL, by=name))
+        if not pending:
+            await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["already"], "show_alert": True})
+            return
 
     def edit_result(line: str):
         return tg(env, "editMessageText", {"chat_id": pending["chatId"], "message_id": pending["resultMessageId"],
@@ -471,9 +510,6 @@ async def handle_callback(env: Env, cq: dict) -> None:
                                            "disable_web_page_preview": True})
 
     if action == "a":
-        pending["status"] = "approved"
-        pending["by"] = name
-        await env.kv.put(key, pending, ttl=LINK_TTL)
         await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"]})
         await edit_result(t["approvedBy"](name))
         # ordered products on this waybill have arrived → take them off the order
@@ -489,9 +525,6 @@ async def handle_callback(env: Env, cq: dict) -> None:
                                              t["receivedFromOrder"](len(received_items)) if received_items else ""])
         return
     if action == "r":
-        pending["status"] = "awaiting_comment"
-        pending["by"] = name
-        await env.kv.put(key, pending, ttl=PENDING_TTL)
         await env.kv.put(f"await:{_s(pending['chatId'])}:{_s(cq['from']['id'])}", token, ttl=COMMENT_TTL)
         await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"]})
         await edit_result(t["rejectedBy"](name))
@@ -536,12 +569,12 @@ async def handle_stock_callback(env: Env, cq: dict, approve: bool, token: str | 
 
     t = texts(env)
     key = f"stockalarm:{token}"
-    a = await env.kv.get(key, "json") if token else None
-    if not a or a.get("status") != "open":
-        await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["stockAlready"] if a else t["linkExpired"], "show_alert": True})
-        return
     name = display_name(cq.get("from"))
-    a["by"] = name
+    a = await claim(env, key, "approved" if approve else "rejected", STOCK_TTL, by=name) if token else None
+    if not a:
+        known = await env.kv.get(key) if token else None
+        await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["stockAlready"] if known else t["linkExpired"], "show_alert": True})
+        return
     await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"]})
 
     def edit(line):
@@ -549,8 +582,6 @@ async def handle_stock_callback(env: Env, cq: dict, approve: bool, token: str | 
                                            "text": f"{stock_summary(t, a)}\n\n<b>{esc(line)}</b>"})
 
     if approve:
-        a["status"] = "approved"
-        await env.kv.put(key, a, ttl=STOCK_TTL)
         await stock.set_alarm_state(env, a["id"], token, "approved")
         if not a.get("link"):
             await edit(t["stockNoLink"](name))
@@ -565,7 +596,6 @@ async def handle_stock_callback(env: Env, cq: dict, approve: bool, token: str | 
                                      "comment": f"{t['stockLeft']}: {amount_str(a['live'], a['unit'])} / {t['stockMin']}: {amount_str(a['min'], a['unit'])}"}])
         await edit(t["stockOrdered"](name))
         return
-    a["status"] = "rejected"
     a["taskId"] = await stock.add_check_task(env, t["stockTask"](a["name"]), name)
     await env.kv.put(key, a, ttl=STOCK_TTL)
     await stock.set_alarm_state(env, a["id"], token, "rejected")
@@ -696,23 +726,19 @@ async def handle_my_message(env: Env, msg: dict, text: str, kind_hint: str | Non
 async def handle_my_callback(env: Env, cq: dict, approve: bool, token: str | None) -> None:
     t = texts(env)
     key = f"mytg:{token}"
-    p = await env.kv.get(key, "json") if token else None
-    if not p or p.get("status") != "open":
-        await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["myAlready"] if p else t["expired"], "show_alert": True})
-        return
     name = display_name(cq.get("from"))
+    p = await (claim(env, key, "approved", MY_TTL, approvedBy=name) if approve else claim(env, key, "editing", MY_TTL)) if token else None
+    if not p:
+        known = await env.kv.get(key) if token else None
+        await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"], "text": t["myAlready"] if known else t["expired"], "show_alert": True})
+        return
     await tg(env, "answerCallbackQuery", {"callback_query_id": cq["id"]})
     if approve:
-        p["status"] = "approved"
-        p["approvedBy"] = name
-        await env.kv.put(key, p, ttl=MY_TTL)
         await mystorage.add_tg_entries(env, p["kind"], p["lines"], name)
         await tg(env, "editMessageText", {"chat_id": p["chatId"], "message_id": p["resultMessageId"], "parse_mode": "HTML", "disable_web_page_preview": True,
                                           "text": f"{p['summary']}\n\n<b>{esc(t['myApprovedBy'](name))}</b>"})
         return
     # ✏️: the next message from this person is the corrected list
-    p["status"] = "editing"
-    await env.kv.put(key, p, ttl=MY_TTL)
     await env.kv.put(f"await:{_s(p['chatId'])}:{_s(cq['from']['id'])}", f"m:{token}", ttl=COMMENT_TTL)
     await send(env, p["chatId"], esc(t["myAskEdit"](name)), **_reply_to(p["resultMessageId"]), reply_markup=FORCE_REPLY)
 
@@ -775,10 +801,11 @@ async def handle_private_command(env: Env, msg: dict, command: str) -> bool:
         if js_str(current) != chat_id:
             await send(env, chat_id, t["pwNotCeo"])
             return True
-        if len(password) < 4 or len(password) > 64:
+        try:
+            await set_password(env, password)
+        except AuthError:  # too short or too long
             await send(env, chat_id, t["pwUsage"])
             return True
-        await set_password(env, password)
         await send(env, chat_id, t["pwSet"])
         return True
     return False
@@ -794,11 +821,12 @@ async def handle_message(env: Env, msg: dict) -> None:
     command = re.split(r"[\s@]", text)[0].lower() if text.startswith("/") else ""
     if is_private and command and await handle_private_command(env, msg, command):
         return
-    # remember the employees' group, so Storage alarms know where to go
-    if not is_private and not env.settings.GROUP_CHAT_ID and js_str(msg["chat"]["id"]) != await env.kv.get("group_chat_id"):
-        await env.kv.put("group_chat_id", js_str(msg["chat"]["id"]))
-    if command == "/chatid":
+    if command == "/chatid":  # open to everyone: the owner needs it to fill in GROUP_CHAT_ID and TELEGRAM_STAFF_IDS
         await send(env, msg["chat"]["id"], f"Chat ID: <code>{_s(msg['chat']['id'])}</code>")
+        return
+    if not may_use(env, msg.get("chat")):
+        if is_private:  # a stranger, or a new employee who can send this number to the owner; other groups get no answer
+            await send(env, msg["chat"]["id"], t["noAccess"](esc(msg["chat"]["id"])))
         return
     if command == "/help" or (command == "/start" and not is_private):
         await send(env, msg["chat"]["id"], esc(t["help"]))

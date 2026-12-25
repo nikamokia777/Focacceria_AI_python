@@ -22,6 +22,20 @@ from app.core.db import Database, KvEntry
 SKIP = object()  # return this from an update function to leave the value unchanged
 
 
+class Conflict(Exception):
+    """Somebody else saved this key after the page had loaded it. `by`: that person's name."""
+
+    def __init__(self, by: str = ""):
+        super().__init__("conflict")
+        self.by = by
+
+
+def version_of(meta: dict | None) -> int:
+    """How many times pages have saved this key (kept in `meta`; 0 = never)."""
+    v = (meta or {}).get("version")
+    return v if isinstance(v, int) else 0
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -109,11 +123,13 @@ class KV:
         fn: Callable[[Any], Any] | Callable[[Any], Awaitable[Any]],
         kind: str = "json",
         ttl: int | None = None,
+        new_meta: Callable[[dict | None], dict] | None = None,
     ) -> Any:
         """Calls fn(current value) and saves what it returns (unless it returns SKIP or None).
 
         Returns the saved value (or the unchanged one). fn may change the value in place and return it.
         Nobody else can change this key until fn is done, so keep fn quick (no calls to outside services).
+        new_meta(current meta) gives the metadata to save; it may raise to stop the change. Without it the metadata stays.
         """
         lock = self._locks.setdefault(key, asyncio.Lock())
         async with lock, self.db.sessions() as s, s.begin():
@@ -121,13 +137,38 @@ class KV:
                 await s.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key})
             row = await s.get(KvEntry, key, populate_existing=True)
             current = _decode(row.value, kind) if _alive(row) else None
+            meta = row.meta if _alive(row) else None
+            if new_meta:
+                meta = new_meta(meta)
             new = fn(current)
             if inspect.isawaitable(new):
                 new = await new
             if new is SKIP or new is None:
                 return current
-            await self._write(s, key, new, ttl, row.meta if row is not None and _alive(row) else None)
+            await self._write(s, key, new, ttl, meta)
             return new
+
+    async def save_from_page(self, key: str, fn: Callable[[Any], Any], version: Any = None, page: Any = None, by: str = "") -> tuple[Any, int]:
+        """update() for a list a person edits as a whole. Raises Conflict when the page's copy is older than the saved one.
+
+        version: the version the page loaded. page: a random ID the page made when it opened; two quick saves from one page are
+        not a conflict with each other. Changes by the bot don't raise the version: they are merged (see keep_bot_tasks).
+        Without a version nothing is checked (a page opened before this existed). → (saved value, new version)
+        """
+        page = page[:40] if isinstance(page, str) else ""
+        saved: dict = {}
+
+        def check(meta: dict | None) -> dict:
+            meta = meta or {}
+            now = version_of(meta)
+            mine = page and meta.get("page") == page
+            if isinstance(version, int) and version != now and not mine:
+                raise Conflict(str(meta.get("by") or ""))
+            saved["version"] = now + 1
+            return {"version": now + 1, "page": page, "by": by}
+
+        value = await self.update(key, fn, new_meta=check)
+        return value, saved["version"]
 
     async def _write(self, s: AsyncSession, key: str, value: Any, ttl: int | None, meta: dict | None) -> None:
         values = {

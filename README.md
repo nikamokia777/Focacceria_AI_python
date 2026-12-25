@@ -22,7 +22,13 @@ It runs as three containers:
    docker compose up -d --build
    ```
 
-3. Open http://localhost:8080. Set the password the first time with `/password` in the CEO's Telegram chat.
+3. Open http://localhost:8080 and choose **დირექტორი** (CEO). The old shared password works once and must then be changed.
+   With an empty or forgotten password, send `/password` in the CEO's Telegram chat, or type a new one here:
+
+   ```powershell
+   docker compose exec backend python -m app.tools.ceo_password
+   ```
+
 4. pgAdmin: host `localhost`, port **5434**, database and user `focacceria`, password `focacceria`
    (or `POSTGRES_PASSWORD` from `.env`). Port 5432 stays your installed PostgreSQL.
 
@@ -73,9 +79,9 @@ code on the same made-up data, and check that the answers are identical.
 | `app/services/` | the work: debts, menu, bank, documents, storage, the Telegram bot … |
 | `app/integrations/` | talking to Syrve and rs.ge |
 | `app/jobs/scheduler.py` | the timers (every 15 minutes, and hourly at :07) |
-| `app/tools/import_kv.py` | the one-time copy of the live data |
+| `app/tools/` | `import_kv`: the one-time copy of the live data; `ceo_password`: set the CEO's password |
 | `alembic/` | database upgrades (run by the backend on every start) |
-| `web/` | the web pages (built from the originals by `design/tools/make_web.py` in Claude_focacceria) |
+| `web/` | the web pages. Edit them here: `make_web.py` in Claude_focacceria is no longer used and would overwrite these files |
 | `frontend/` | the frontend container: Caddy and its settings |
 | `deploy/` | the server's compose file and its `.env` example |
 | `.github/workflows/` | CI and Deploy |
@@ -86,4 +92,8 @@ code on the same made-up data, and check that the answers are identical.
 - **3** — `/api/telegram-setup` needs the login, and the webhook always points to `PUBLIC_URL`.
 - **5** — the CEO is only the chat in `CEO_CHAT_ID`. `/start` no longer makes the first person who writes it the CEO;
   it answers with the person's Chat ID so the owner can copy it into `.env`.
+- **Phase 0 of [docs/ai-agents-task.md](docs/ai-agents-task.md)** — two personal logins (CEO and manager, table `users`); the bot
+  only answers the group in `GROUP_CHAT_ID`, the CEO and the people in `TELEGRAM_STAFF_IDS`; a waybill number counts once;
+  a page with an older copy of a list can't overwrite a newer one (409 `conflict`); `/api/status` needs the login and the API
+  documentation pages are closed.
 - **6** — saves that happen at the same moment no longer overwrite each other (each key is changed under a lock).

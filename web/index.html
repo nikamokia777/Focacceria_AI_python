@@ -28,12 +28,28 @@
   <section id="login" class="login" hidden>
     <form id="loginForm" class="login-card">
       <h1 data-t="app_name">Focacceria</h1>
+      <div class="seg roles" id="loginRoles" role="group">
+        <button type="button" data-role="ceo" data-t="role_ceo">CEO</button>
+        <button type="button" data-role="manager" data-t="role_manager">Manager</button>
+      </div>
+      <input type="text" name="username" autocomplete="username" class="hidden-name" tabindex="-1" aria-hidden="true" readonly>
       <label>
         <span data-t="password">Password</span>
         <input type="password" id="loginPass" autocomplete="current-password" required>
       </label>
-      <p id="loginErr" class="err" hidden></p>
+      <p id="loginErr" class="err" role="alert" hidden></p>
       <button type="submit" class="btn primary" data-t="login">Log in</button>
+    </form>
+    <form id="pwForm" class="login-card" hidden>
+      <h1 data-t="pw_title">New password</h1>
+      <p class="pw-why" data-t="pw_why"></p>
+      <input type="text" name="username" autocomplete="username" class="hidden-name" tabindex="-1" aria-hidden="true" readonly>
+      <label><span data-t="pw_current">Current password</span><input type="password" name="current" autocomplete="current-password" required></label>
+      <label><span data-t="pw_new">New password</span><input type="password" name="new" autocomplete="new-password" required></label>
+      <label><span data-t="pw_again">New password again</span><input type="password" name="again" autocomplete="new-password" required></label>
+      <p id="pwErr" class="err" role="alert" hidden></p>
+      <button type="submit" class="btn primary" data-t="save">Save</button>
+      <button type="button" class="btn ghost" id="pwLogout" data-t="logout">Log out</button>
     </form>
   </section>
 

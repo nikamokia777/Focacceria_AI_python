@@ -22,6 +22,12 @@ const PLATFORMS = ["wolt", "glovo", "bolt", "other"];
 const T = {
   ka: {
     dashboard: "დეშბორდი", home: "← მთავარი", password: "პაროლი", login: "შესვლა", logout: "გასვლა",
+    role_ceo: "დირექტორი", role_manager: "მენეჯერი", role: "ვინ შედის",
+    pw_title: "ახალი პაროლი", pw_why: "გაგრძელებამდე აირჩიეთ პირადი პაროლი, მინიმუმ 12 სიმბოლო. ის მხოლოდ თქვენ უნდა იცოდეთ.",
+    pw_current: "ამჟამინდელი პაროლი", pw_new: "ახალი პაროლი", pw_again: "გაიმეორეთ ახალი პაროლი",
+    pw_wrong: "ამჟამინდელი პაროლი არასწორია", pw_too_short: "პაროლი მინიმუმ 12 სიმბოლო უნდა იყოს", pw_too_long: "პაროლი ძალიან გრძელია",
+    pw_same: "ახალი პაროლი ძველისგან უნდა განსხვავდებოდეს", pw_mismatch: "ახალი პაროლები არ ემთხვევა",
+    conflict: who => `${who || "სხვა ადამიანმა"} ეს სია ამასობაში შეცვალა. ბოლო ცვლილება არ შენახულა: ჩაიტვირთა ახალი სია, გაიმეორეთ ცვლილება.`,
     wrong_password: "პაროლი არასწორია", too_many: "ძალიან ბევრი მცდელობა — სცადეთ 15 წუთში",
     not_set: "პაროლი ჯერ არ არის დაყენებული — გაგზავნეთ /password ბოტთან", saved: "შენახულია", save_failed: "ვერ შეინახა",
     tab_fixed: "ფიქსირებული ხარჯები", tab_variable: "ცვლადი ხარჯები", tab_live: "შემოსავალი ახლა",
@@ -305,6 +311,12 @@ const T = {
   },
   en: {
     dashboard: "Dashboard", home: "← Home", password: "Password", login: "Log in", logout: "Log out",
+    role_ceo: "CEO", role_manager: "Manager", role: "Who is logging in",
+    pw_title: "New password", pw_why: "Before you continue, choose your own password of at least 12 characters. Only you should know it.",
+    pw_current: "Current password", pw_new: "New password", pw_again: "New password again",
+    pw_wrong: "The current password is wrong", pw_too_short: "The password needs at least 12 characters", pw_too_long: "The password is too long",
+    pw_same: "The new password must be different from the old one", pw_mismatch: "The new passwords don't match",
+    conflict: who => `${who || "Someone else"} changed this list in the meantime. Your last change was not saved: the new list is loaded, please make the change again.`,
     wrong_password: "Wrong password", too_many: "Too many attempts — try again in 15 minutes",
     not_set: "No password set yet — send /password to the bot", saved: "Saved", save_failed: "Could not save",
     tab_fixed: "Fixed costs", tab_variable: "Variable costs", tab_live: "Live income",
@@ -601,6 +613,7 @@ const S = {
   views: {},         // each tab's own box (tabView)
   data: {},          // fixed, variable, ratings, tasks
   dataAt: {},        // when each was loaded (browser time)
+  version: {},       // … its version: the server refuses a save made from an older copy
   loadedAt: {},      // … and the server time of that load (keeps bot-added tasks on save)
   syrve: {},         // live, monthly, debts, employees:<month>
   varMonth: ymNow(),
@@ -651,10 +664,10 @@ function monthLabel(ym, short = false) {
   return short ? `${name.slice(0, 3)} ${String(y).slice(2)}` : `${name} ${y}`;
 }
 function hhmm(s) { return s && s.length >= 16 ? s.slice(11, 16) : ""; }
-function toast(msg) {
+function toast(msg, ms = 1800) {
   const el = $("#toast");
   el.textContent = msg; el.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(() => (el.hidden = true), 1800);
+  clearTimeout(toast._t); toast._t = setTimeout(() => (el.hidden = true), ms);
 }
 
 // ====================== API ======================
@@ -673,7 +686,8 @@ async function api(path, opts = {}) {
   if (DEMO) return demoApi(path, opts);
   const { res, body } = await request(API + path, opts);
   if (res.status === 401) { showLogin(); throw new Error("unauthorized"); }
-  if (!res.ok) throw new Error(body.error || ("HTTP " + res.status));
+  if (body.error === "must_change_password") { showNewPassword(); throw new Error("unauthorized"); }
+  if (!res.ok) throw Object.assign(new Error(body.error || ("HTTP " + res.status)), { status: res.status, by: body.by });
   return body;
 }
 
@@ -704,10 +718,23 @@ async function readData(key) {
   if (key === "tasks" && S.data[key]) Object.assign(S.data[key], value); else S.data[key] = value;
   S.dataAt[key] = Date.now();
   S.loadedAt[key] = r.at || "";
+  S.version[key] = r.version;
   return S.data[key];
 }
 
 const saveTimers = {}, loading = {}, edits = {};
+const PAGE_ID = Date.now().toString(36) + Math.random().toString(36).slice(2); // two quick saves from this page are not a conflict
+const saveBody = key => ({ value: S.data[key], loadedAt: S.loadedAt[key] || "", version: S.version[key], page: PAGE_ID });
+// somebody else saved this list after it was loaded here: show theirs, and say that the last change has to be made again
+async function onConflict(key, by) {
+  clearTimeout(saveTimers[key]); delete saveTimers[key];
+  S.dataAt[key] = 0;
+  if (key !== "tasks") delete S.data[key]; // tasks refill the same object (readData)
+  toast(t("conflict")(by), 9000);
+  await loadData(key);
+  await render();
+  if (key === "tasks" && window.TasksSide) TasksSide.draw();
+}
 function saveData(key) {
   edits[key] = (edits[key] || 0) + 1;
   S.dataAt[key] = Date.now();
@@ -715,8 +742,15 @@ function saveData(key) {
   clearTimeout(saveTimers[key]);
   saveTimers[key] = setTimeout(async () => {
     delete saveTimers[key];
-    try { await api("/data/" + key, { method: "PUT", body: { value: S.data[key], loadedAt: S.loadedAt[key] || "" } }); toast(t("saved")); }
-    catch (e) { toast(t("save_failed") + ": " + e.message); }
+    if (!S.data[key]) return; // being loaded again after a conflict
+    try {
+      const r = await api("/data/" + key, { method: "PUT", body: saveBody(key) });
+      if (r && r.version) S.version[key] = r.version;
+      toast(t("saved"));
+    } catch (e) {
+      if (e.message === "conflict") return onConflict(key, e.by).catch(() => {});
+      toast(t("save_failed") + ": " + e.message);
+    }
   }, 500);
 }
 
@@ -725,7 +759,7 @@ window.addEventListener("pagehide", () => {
   if (DEMO || !saveTimers.tasks) return;
   clearTimeout(saveTimers.tasks); delete saveTimers.tasks;
   fetch(API + "/data/tasks", { method: "PUT", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ value: S.data.tasks, loadedAt: S.loadedAt.tasks || "" }) }).catch(() => {});
+    body: JSON.stringify(saveBody("tasks")) }).catch(() => {});
 });
 
 // The tasks sidebar (tasks-side.js) works on the same copy as the tabs. After a tick there, the tab that
@@ -874,8 +908,27 @@ function applyStatic() {
   $$("#tabs .tab").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.tab; }));
 }
 
-function showLogin() { showTasksSide(false); $("#app").hidden = true; $("#login").hidden = false; applyStatic(); $("#loginPass").focus(); }
+let role = store.get("login_role") === "manager" ? "manager" : "ceo";
+function pickRole(r) {
+  role = r; store.set("login_role", r);
+  $$("#loginRoles button").forEach(b => { b.classList.toggle("on", b.dataset.role === r); b.setAttribute("aria-pressed", String(b.dataset.role === r)); });
+  $$("#login [name=username]").forEach(i => (i.value = r)); // so the browser remembers one password for each person
+}
+function showCard(id) {
+  showTasksSide(false); $("#app").hidden = true; $("#login").hidden = false;
+  $("#loginForm").hidden = id !== "loginForm"; $("#pwForm").hidden = id !== "pwForm";
+  applyStatic(); $("#loginRoles").setAttribute("aria-label", t("role")); pickRole(role);
+}
+function showLogin() { showCard("loginForm"); $("#loginPass").focus(); }
+// the first login with a password somebody else gave: nothing else opens until it is changed
+function showNewPassword() { if (!$("#pwForm").hidden) return; $("#pwForm").reset(); $("#pwErr").hidden = true; showCard("pwForm"); $("#pwForm").elements.current.focus(); }
 function showApp() { $("#login").hidden = true; $("#app").hidden = false; route(); }
+async function enter() {
+  const { body } = await request("/api/me");
+  if (!body.user) return showLogin();
+  pickRole(body.user.role);
+  body.user.mustChange ? showNewPassword() : showApp();
+}
 async function logout() {
   if (!DEMO) { try { await request("/api/logout", { method: "POST", body: {} }); } catch (_) {} }
   S.data = {}; S.syrve = {}; S.sal = null; S.views = {}; $("#view").replaceChildren(); showLogin();
@@ -4757,15 +4810,27 @@ function boot() {
     e.preventDefault();
     const err = $("#loginErr"); err.hidden = true;
     if (DEMO) { showApp(); return; }
-    const { res, body } = await request("/api/login", { method: "POST", body: { password: $("#loginPass").value } });
-    if (res.ok) { $("#loginPass").value = ""; showApp(); return; }
+    const { res, body } = await request("/api/login", { method: "POST", body: { role, password: $("#loginPass").value } });
+    if (res.ok) { $("#loginPass").value = ""; body.mustChange ? showNewPassword() : showApp(); return; }
     const code = body.error;
     err.textContent = code === "wrong" ? t("wrong_password") : code === "too_many" ? t("too_many") : code === "not_set" ? t("not_set") : (code || "HTTP " + res.status);
     err.hidden = false;
   });
-  window.addEventListener("hashchange", route);
+  $$("#loginRoles button").forEach(b => b.addEventListener("click", () => { pickRole(b.dataset.role); $("#loginErr").hidden = true; $("#loginPass").focus(); }));
+  $("#pwLogout").addEventListener("click", logout);
+  $("#pwForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = e.target.elements, say = code => { const p = $("#pwErr"); p.textContent = t(code); p.hidden = false; };
+    $("#pwErr").hidden = true;
+    if (f.new.value !== f.again.value) return say("pw_mismatch");
+    const { res, body } = await request("/api/password", { method: "POST", body: { current: f.current.value, new: f.new.value } });
+    if (res.ok) { e.target.reset(); $("#pwForm").hidden = true; showApp(); return; }
+    if (res.status === 401) return showLogin();
+    say(body.error === "too_many" ? "too_many" : ["wrong", "too_short", "too_long", "same"].includes(body.error) ? "pw_" + body.error : "save_failed");
+  });
+  window.addEventListener("hashchange", () => { if (!$("#app").hidden) route(); });
   if (DEMO) { showApp(); return; }
-  request("/api/session").then(({ body }) => (body.authed ? showApp() : showLogin())).catch(() => showLogin());
+  request("/api/session").then(({ body }) => (body.authed ? enter() : showLogin())).catch(() => showLogin());
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

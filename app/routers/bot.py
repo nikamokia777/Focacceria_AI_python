@@ -14,8 +14,8 @@ router = APIRouter(tags=["telegram"])
 
 
 @router.get("/api/status")
-async def status(env: Env = Depends(get_env)):
-    """Which parts are configured (no secrets)."""
+async def status(env: Env = Depends(require_login)):
+    """Which parts are configured (no secrets). Shown in Settings; needs the login."""
     s = env.settings
     out = {"gemini": bool(s.GEMINI_API_KEY), "storage": True, "telegramBot": bool(s.TELEGRAM_BOT_TOKEN),
            "rsgeCredentials": bool(s.RSGE_SERVICE_USER and s.RSGE_SERVICE_PASSWORD), "rsgeLogin": None, "ceoRegistered": None, "passwordSet": None}
