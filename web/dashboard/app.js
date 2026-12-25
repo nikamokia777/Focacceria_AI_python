@@ -948,6 +948,21 @@ function route() {
   moved && window.Motion ? Motion.go(draw) : draw();
 }
 
+// For the assistant (assistant.js): it may open an inner view of a tab. Views only, never a button that saves or sends.
+window.AppPage = {
+  openView(tab, v) {
+    if (tab === "documents" && ["all", "out"].includes(v)) {
+      S.docs = Object.assign(S.docs || newDocs(), { box: v, open: "", sel: new Set() });
+      if (S.tab === "documents") render();
+      return true;
+    }
+    if (tab !== "debts" || !DEBT_TABS.includes(v)) return false;
+    S.debtTab = v; store.set("dash_debt_tab", v); S.debtOpen = ""; S.debtFocus = null; S.debtWb.clear();
+    if (S.tab === "debts") render();
+    return true;
+  },
+};
+
 // Every tab draws into its own box and only the open tab's box is on the page: an answer that comes after
 // the user went to another tab is drawn out of sight, and is there when they come back.
 function tabView() {
@@ -1321,7 +1336,7 @@ async function renderFixed(view, demo) {
     </td></tr>`;
   }).join("");
 
-  view.innerHTML = demo + head(t("tab_fixed"), t("fixed_sub"), `<button class="btn" id="fxExport">${esc(t("export"))}</button>`) +
+  view.innerHTML = demo + head(t("tab_fixed"), t("fixed_sub"), `<button class="btn" id="fxExport" data-assist="dashboard.fixed.export">${esc(t("export"))}</button>`) +
     `<div class="cards">
       ${card(t("total") + " · " + t("per_month"), money(total), [...lineOf.values()].some(L => L.est) ? esc(t("fx_approx")) : "", "hero")}
       ${card(t("paid_this_month"), money(paid), monthLabel(ym), "good")}
@@ -1335,7 +1350,7 @@ async function renderFixed(view, demo) {
         <tbody>${rows || `<tr><td colspan="8" class="empty">${esc(t("no_entries"))}</td></tr>`}</tbody>
         <tfoot><tr><td>${esc(t("total"))}</td><td></td><td class="r num">${money(total)}</td><td colspan="5"></td></tr></tfoot>
       </table></div>
-      <form class="form-row" id="fxAdd">
+      <form class="form-row" id="fxAdd" data-assist="dashboard.fixed.add">
         <label class="w-l">${esc(t("name"))}<input type="text" name="name" required></label>
         <label class="w-m">${esc(t("fx_provider"))}<input type="text" name="provider"></label>
         <label class="w-s">${esc(t("amount"))}<input type="number" name="amount" step="0.01" min="0" required></label>
@@ -1438,7 +1453,7 @@ async function renderVariable(view, demo) {
 
   const defaultDate = ym === ymNow() ? todayISO() : ym + "-01";
   view.innerHTML = demo + head(t("tab_variable"), t("var_sub"),
-    `<input type="month" id="varMonth" value="${ym}"><button class="btn" id="varExport">${esc(t("export"))}</button>`) +
+    `<input type="month" id="varMonth" value="${ym}"><button class="btn" id="varExport" data-assist="dashboard.variable.export">${esc(t("export"))}</button>`) +
     `<div class="cards">
       ${card(t("month_total"), money(total), esc(monthLabel(ym)), "hero")}
       ${card(t("unpaid_total"), money(unpaidMonth), esc(monthLabel(ym)), unpaidMonth > 0 ? "bad" : "")}
@@ -1450,7 +1465,7 @@ async function renderVariable(view, demo) {
         <tbody>${rows || `<tr><td colspan="7" class="empty">${esc(t("no_entries"))}</td></tr>`}</tbody>
         ${list.length ? `<tfoot><tr><td colspan="3">${esc(t("total"))}</td><td class="r num">${money(total)}</td><td colspan="3"></td></tr></tfoot>` : ""}
       </table></div>
-      <form class="form-row" id="varAdd">
+      <form class="form-row" id="varAdd" data-assist="dashboard.variable.add">
         <label class="w-s">${esc(t("date"))}<input type="date" name="date" value="${defaultDate}" required></label>
         <label class="w-s">${esc(t("type"))}${typeSelect("goods", 'name="type"')}</label>
         <label class="w-l">${esc(t("name"))}<input type="text" name="name" required></label>
@@ -1654,8 +1669,8 @@ async function renderLive(view, demo, fresh = false) {
   if (S.livePay && !r.byPayType.some(p => p.name === S.livePay)) S.livePay = null;
 
   view.innerHTML = demo + head(t("tab_live"), isToday ? t("live_sub") : t("range_sub"),
-    `<div class="range-pick"><button class="btn range-btn" id="rangeBtn" type="button"> ${esc(rangeLabel(range))}</button><div class="rc-pop panel" id="calPop" hidden></div></div>
-     <span class="muted small">${esc(t("updated"))} ${pad(upd.getHours())}:${pad(upd.getMinutes())}</span><button class="btn" id="liveRefresh">${esc(t("refresh"))}</button>`) +
+    `<div class="range-pick"><button class="btn range-btn" id="rangeBtn" data-assist="dashboard.live.dates" type="button"> ${esc(rangeLabel(range))}</button><div class="rc-pop panel" id="calPop" hidden></div></div>
+     <span class="muted small">${esc(t("updated"))} ${pad(upd.getHours())}:${pad(upd.getMinutes())}</span><button class="btn" id="liveRefresh" data-assist="dashboard.live.refresh">${esc(t("refresh"))}</button>`) +
     `<div class="cards">
       ${card(isToday ? t("today_income") : t("income_range"), money(income), esc(rangeLabel(range)) + (splitLine ? `<div class="split-line">${esc(splitLine)}</div>` : ""), "hero")}
       ${card(t("orders"), r.orders ? String(r.orders) : t("none"))}
@@ -1851,7 +1866,7 @@ async function renderMonthly(view, demo) {
   const approx = m => (m.appsEst ? ` <span class="ap-approx">${esc(t("ap_approx"))}</span>` : "");
 
   view.dataset.moLoaded = "1";
-  view.innerHTML = demo + head(t("tab_monthly"), t("monthly_sub"), `<button class="btn" id="moExport">${esc(t("export"))}</button>`) +
+  view.innerHTML = demo + head(t("tab_monthly"), t("monthly_sub"), `<button class="btn" id="moExport" data-assist="dashboard.monthly.export">${esc(t("export"))}</button>`) +
     `<div class="cards">
       ${card(t("this_month"), money(cur.income), cur.month ? esc(monthLabel(cur.month)) : "", "hero")}
       ${card(t("last_month"), money(prev.income), prev.month ? esc(monthLabel(prev.month)) + (change !== null ? ` · ${change >= 0 ? "+" : "−"}${Math.abs(change)}%` : "") : "")}
@@ -2611,8 +2626,8 @@ async function renderMenu(view, demo, fresh = false) {
 
   view.innerHTML = demo + head(t("tab_menu"), t("menu_sub"),
     `<div class="range-pick"><button class="btn range-btn" id="rangeBtn" type="button"> ${esc(rangeLabel(range))}</button><div class="rc-pop panel" id="calPop" hidden></div></div>
-     <button class="btn" id="ndNew">+ ${esc(t("nd_new"))}</button><button class="btn" id="menuRefresh">${esc(t("refresh"))}</button><button class="btn" id="menuExport">${esc(t("export"))}</button>
-     <button class="btn ${M.chart ? "primary" : ""}" id="menuChart">${esc(t("monthly_chart"))}</button>`) +
+     <button class="btn" id="ndNew" data-assist="dashboard.menu.new_dish">+ ${esc(t("nd_new"))}</button><button class="btn" id="menuRefresh">${esc(t("refresh"))}</button><button class="btn" id="menuExport" data-assist="dashboard.menu.export">${esc(t("export"))}</button>
+     <button class="btn ${M.chart ? "primary" : ""}" id="menuChart" data-assist="dashboard.menu.chart">${esc(t("monthly_chart"))}</button>`) +
     (r.recipesError ? `<div class="notice bad">${esc(t("recipes_err"))}: ${esc(r.recipesError)}</div>` : "") +
     (r.costError ? `<div class="notice bad">${esc(t("cost_err"))}: ${esc(r.costError)}</div>` : "") +
     (r.pricesPending ? `<div class="notice"> ${esc(t("prices_loading").replace("{n}", r.pricesPending))}</div>` : "") +
@@ -2632,10 +2647,10 @@ async function renderMenu(view, demo, fresh = false) {
       <select id="menuGroup"><option value="">${esc(t("all_groups"))}</option>${groups.map(g => `<option ${g === M.group ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>
       <select id="menuSort">${[["sold", "sort_sold"], ["revenue", "sort_revenue"], ["margin", "sort_margin"]].map(([v, k]) => `<option value="${v}" ${v === M.sort ? "selected" : ""}>${esc(t(k))}</option>`).join("")}</select>
       <label class="inline"><input type="checkbox" id="menuSold" ${M.soldOnly ? "checked" : ""}> ${esc(t("only_sold"))}</label>
-      <span class="dl-comm" title="${esc(t("comm_hint"))}">${esc(t("commission"))}:
+      <span class="dl-comm" data-assist="dashboard.menu.commission" title="${esc(t("comm_hint"))}">${esc(t("commission"))}:
         ${DL_APPS.map(([k, label]) => `<label>${label} <input type="number" min="0" max="100" step="0.1" data-comm="${k}" value="${esc(String(comm[k] ?? ""))}">%</label>`).join("")}</span>
     </div>
-    <div class="rc-bar"><button type="button" class="btn small" id="rcSel">⬇ Word — ${esc(t("rc_sel"))} (<span id="rcSelN">${M.sel.size}</span>)</button>
+    <div class="rc-bar" data-assist="dashboard.menu.word"><button type="button" class="btn small" id="rcSel">⬇ Word — ${esc(t("rc_sel"))} (<span id="rcSelN">${M.sel.size}</span>)</button>
       <button type="button" class="btn small" id="rcAllBtn">⬇ Word — ${esc(t("rc_all"))} (${withRecipe.length})</button></div>
     ${r.deliveryError ? `<div class="notice bad">${esc(t("delivery_err"))}: ${esc(r.deliveryError)}</div>` : ""}
     <div class="table-wrap"><table class="menu-table">
@@ -3172,7 +3187,7 @@ async function renderExpenses(box, fresh = false) {
       <select id="exKind"><option value="">${esc(t("ex_all_types"))}</option>${EX_KINDS.map(v => `<option value="${v}" ${v === E.kind ? "selected" : ""}>${esc(t("ex_k_" + v))}</option>`).join("")}</select>
       ${cardKeys.length ? `<select id="exCard"><option value="">${esc(t("ex_all_cards"))}</option>${cardKeys.map(k => `<option value="${esc(k)}" ${k === E.card ? "selected" : ""}>${esc(k + (cardName(k) ? " · " + cardName(k) : ""))}</option>`).join("")}</select>` : ""}
       <input type="text" id="exSearch" placeholder="${esc(t("search"))}…" value="${esc(E.q)}">
-      <button class="btn" id="exRefresh">${esc(t("refresh"))}</button><button class="btn" id="exExport">${esc(t("export"))}</button>
+      <button class="btn" id="exRefresh">${esc(t("refresh"))}</button><button class="btn" id="exExport" data-assist="dashboard.debts.exp.export">${esc(t("export"))}</button>
     </div>
     <div class="table-wrap"><table class="ex-table">
       <thead><tr><th>${esc(t("ex_date"))}</th><th class="r">${esc(t("amount"))}</th><th>${esc(t("ex_to"))}</th><th>${esc(t("ex_type"))}</th><th>${esc(t("ex_source"))}</th><th>${esc(t("ex_acc"))}</th><th></th></tr></thead>
@@ -3457,7 +3472,7 @@ async function renderDebts(view, demo, fresh = false, quiet = false) {
   }
 
   const settingsHtml = `<details class="panel bank-settings" ${connected && !bank.settings.historyFrom ? "open" : ""}>
-      <summary class="panel-head"><h3> ${esc(t("bank_settings"))}</h3><span class="muted small">${connected ? `${bank.payments || 0} ${esc(t("payments_loaded"))} · ${bank.skipped || 0} ${esc(t("ignored"))}` : esc(t("bank_not_connected"))}</span></summary>
+      <summary class="panel-head" data-assist="dashboard.debts.bank_settings"><h3> ${esc(t("bank_settings"))}</h3><span class="muted small">${connected ? `${bank.payments || 0} ${esc(t("payments_loaded"))} · ${bank.skipped || 0} ${esc(t("ignored"))}` : esc(t("bank_not_connected"))}</span></summary>
       <form class="form-row" id="bankForm">
         <label class="w-s">${esc(t("history_from"))}<input type="date" name="historyFrom" value="${esc(bank.settings?.historyFrom || "")}"></label>
         <label class="w-l">${esc(t("bog_accounts"))}<textarea name="bogAccounts" rows="2" placeholder="GE00BG0000000000000000">${esc((bank.settings?.bogAccounts || []).join("\n"))}</textarea></label>
@@ -3470,7 +3485,7 @@ async function renderDebts(view, demo, fresh = false, quiet = false) {
     </details>`;
 
   view.innerHTML = demo + head(t("tab_debts"), t("debts_sub"),
-    dt === "exp" ? "" : `<input type="text" id="debtSearch" placeholder="${esc(t("search"))}…" value="${esc(S.debtQuery)}"><button class="btn" id="debtRefresh">${esc(t("refresh"))}</button><button class="btn" id="debtExport">${esc(t("export"))}</button>`) +
+    dt === "exp" ? "" : `<input type="text" id="debtSearch" placeholder="${esc(t("search"))}…" value="${esc(S.debtQuery)}"><button class="btn" id="debtRefresh" data-assist="dashboard.debts.refresh">${esc(t("refresh"))}</button><button class="btn" id="debtExport" data-assist="dashboard.debts.export">${esc(t("export"))}</button>`) +
     notices +
     `<div class="seg debt-views">${DEBT_TABS.map(v => `<button type="button" data-dt="${v}" class="${v === dt ? "on" : ""}">${esc(tabLabel[v])}</button>`).join("")}</div>
     ${dt === "exp" ? "" : `<div class="cards">${cards}</div>`}
@@ -3791,7 +3806,7 @@ async function renderRatings(view, demo) {
           <td class="r"><button class="icon-btn" data-act="del" data-id="${e.id}" title="${esc(t("delete"))}">✕</button></td></tr>`).join("")
           : `<tr><td colspan="6" class="empty">${esc(t("no_entries"))}</td></tr>`}</tbody>
       </table></div>
-      <form class="form-row" id="rtAdd">
+      <form class="form-row" id="rtAdd" data-assist="dashboard.ratings.add">
         <label class="w-s">${esc(t("date"))}<input type="date" name="date" value="${todayISO()}" required></label>
         <label class="w-s">${esc(t("platform"))}${platSelect}</label>
         <label class="w-s">${esc(t("rating"))}<input type="number" name="rating" min="0" max="5" step="0.1" required></label>
@@ -3936,7 +3951,7 @@ async function renderEmployees(view, demo) {
   view.innerHTML = demo + head(t("tab_employees"), t("employees_sub"), "") + foundHtml +
     `<div class="panel"><div class="panel-head"><h3>${esc(t("working_today"))} · ${esc(today)}</h3><span class="muted small">${todayCount}</span></div>
       <div class="panel-body">${todayHtml}</div></div>
-    <div class="panel"><div class="panel-head"><h3>${esc(t("calendar"))}</h3>
+    <div class="panel"><div class="panel-head" data-assist="dashboard.employees.shifts"><h3>${esc(t("calendar"))}</h3>
       <div class="actions"><span class="muted small">${esc(t("click_day"))}</span><button class="btn small" id="empPrev">${t("prev")}</button><b>${esc(monthLabel(ym))}</b><button class="btn small" id="empNext">${t("next")}</button></div></div>
       <div class="calendar">${cells}</div></div>
     ${dayHtml}
@@ -3950,7 +3965,7 @@ async function renderEmployees(view, demo) {
       </table></div></div>
     <div class="panel"><div class="panel-head"><h3>${esc(t("emp_list"))} · ${d.employees.length}</h3>
       <div class="actions"><button class="btn small emp-nav" data-d="-1">${t("prev")}</button><b>${esc(monthLabel(ym))}</b><button class="btn small emp-nav" data-d="1">${t("next")}</button>
-        <span class="muted small">${esc(t("sal_paid"))}: <b class="num">${money(salTotal)}</b></span><button class="btn small primary" id="empAdd">${esc(t("add_emp"))}</button></div></div>
+        <span class="muted small">${esc(t("sal_paid"))}: <b class="num">${money(salTotal)}</b></span><button class="btn small primary" id="empAdd" data-assist="dashboard.employees.add">${esc(t("add_emp"))}</button></div></div>
       <div class="table-wrap"><table class="edit emp-table">
         <thead><tr><th>${esc(t("name"))}</th><th>${esc(t("role"))}</th><th>${esc(t("sal_line"))}</th><th class="r">${esc(t("sal_paid"))} · ${esc(monthLabel(ym))}</th><th>${esc(t("pay_type"))}</th><th>${esc(t("rate"))} ₾</th><th>${esc(t("pid"))}</th><th>${esc(t("iban"))}</th><th>${esc(t("count_from"))}</th><th>${esc(t("active"))}</th><th></th></tr></thead>
         <tbody>${empRows || `<tr><td colspan="11" class="empty">${esc(t("no_entries"))}</td></tr>`}</tbody>
@@ -4054,14 +4069,14 @@ async function renderTasks(view, demo) {
     <div class="grid-2">
       <div class="panel"><div class="panel-head"><h3>${esc(t("daily_tasks"))}</h3><span class="muted small">${esc(today)}</span></div>
         ${dailyHtml}
-        <form class="form-row" id="addDaily">
+        <form class="form-row" id="addDaily" data-assist="dashboard.tasks.add_daily">
           <label class="w-l">${esc(t("task"))}<input type="text" name="title" required></label>
           <label>${esc(t("assignee"))}<input type="text" name="assignee"></label>
           <button class="btn primary" type="submit">${esc(t("add"))}</button>
         </form></div>
       <div class="panel"><div class="panel-head"><h3>${esc(t("overall_tasks"))}</h3></div>
         ${overallHtml}
-        <form class="form-row" id="addOverall">
+        <form class="form-row" id="addOverall" data-assist="dashboard.tasks.add_overall">
           <label class="w-l">${esc(t("task"))}<input type="text" name="title" required></label>
           <label>${esc(t("assignee"))}<input type="text" name="assignee"></label>
           <label class="w-s">${esc(t("due"))}<input type="date" name="due"></label>
@@ -4120,8 +4135,9 @@ const isSheet = f => /spreadsheet|excel|text\/csv/.test(f.type) || /\.(xlsx|xls|
 const docFileUrl = (f, dl) => `${API}/docs/file?fid=${f.fid}${dl ? "&dl=1" : ""}`;
 const docErr = code => (code === "reconnect" ? t("docs_reconnect") : code === "not_configured" ? t("docs_not_configured") : `${t("docs_err")}: ${code}`);
 
+const newDocs = () => ({ src: "", q: "", open: "", data: null, box: "all", sel: new Set() });
 async function renderDocuments(view, demo, message = "") {
-  const D = S.docs || (S.docs = { src: "", q: "", open: "", data: null, box: "all", sel: new Set() });
+  const D = S.docs || (S.docs = newDocs());
   // back from Google's sign-in: /dashboard/?gmail=<result>#documents
   const g = new URLSearchParams(location.search).get("gmail");
   let startSync = false;
@@ -4153,7 +4169,7 @@ async function renderDocuments(view, demo, message = "") {
   view.innerHTML = demo + head(t("tab_documents"), t("docs_sub"),
     `<div class="range-pick"><button class="btn range-btn" id="rangeBtn" type="button"> ${esc(range ? rangeLabel(range) : t("docs_all_dates"))}</button><div class="rc-pop panel" id="calPop" hidden></div></div>
      ${range ? `<button class="btn small" id="docClearDates" title="${esc(t("docs_clear_dates"))}">✕</button>` : ""}
-     <button class="btn" id="docRefresh">${esc(t("docs_refresh"))}</button>`) +
+     <button class="btn" id="docRefresh" data-assist="dashboard.documents.refresh">${esc(t("docs_refresh"))}</button>`) +
     (message ? `<div class="notice bad">${esc(message)}</div>` : "") +
     `<div class="seg doc-box" id="docBox"></div>
     <div id="docSendPanel"></div>
@@ -4162,10 +4178,10 @@ async function renderDocuments(view, demo, message = "") {
       <input type="search" class="doc-search" id="docSearch" placeholder="${esc(t("docs_search"))}" value="${esc(D.q)}">
     </div>
     <div class="doc-status muted small" id="docStatus"></div>
-    <div class="doc-tools" id="docTools"></div>
+    <div class="doc-tools" id="docTools" data-assist="dashboard.documents.download"></div>
     <div id="docList"></div>
     <div class="doc-foot muted small">${esc(t("docs_connected_as").replace("{email}", r.email || "—"))} ·
-      <button class="linkish" id="docDisconnect">${esc(t("docs_disconnect"))}</button> · ${esc(t("docs_readonly"))}</div>`;
+      <button class="linkish" id="docDisconnect" data-assist="dashboard.documents.gmail">${esc(t("docs_disconnect"))}</button> · ${esc(t("docs_readonly"))}</div>`;
 
   docsPaint(view);
   docSendPanel(view);
@@ -4276,7 +4292,7 @@ function docSendPanel(view) {
   const s = r.send;
   el.innerHTML = `<div class="panel doc-send"><div class="panel-body">
     ${s.canSend ? "" : `<div class="notice bad">${esc(t("docs_need_send"))} <a class="btn small" href="${API}/gmail/connect">${esc(t("docs_reconnect_btn"))}</a></div>`}
-    <div class="doc-to"><b>${esc(t("docs_to"))}:</b>
+    <div class="doc-to" data-assist="dashboard.documents.recipients"><b>${esc(t("docs_to"))}:</b>
       ${s.to.map(a => `<span class="doc-chip">${esc(a)}<button type="button" data-rm="${esc(a)}" title="${esc(t("docs_to_remove"))}" ${s.to.length < 2 ? "disabled" : ""}>✕</button></span>`).join("")}
       <span class="doc-to-add"><input type="email" id="docToNew" placeholder="${esc(t("docs_to_new"))}" maxlength="120">
       <button class="btn small" id="docToAdd" type="button">+ ${esc(t("docs_to_add"))}</button></span></div>

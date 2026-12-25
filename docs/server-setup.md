@@ -159,3 +159,51 @@ docker compose -f docker-compose.prod.yml ps            # what runs
 docker compose -f docker-compose.prod.yml logs -f backend   # what the app does
 cat deployed-version                                    # which commit is live
 ```
+
+## 9. One time: the database with vector search (before the first deploy that has the assistant)
+
+The assistant needs `pgvector`, so the database image changes from `postgres:18` to `pgvector/pgvector:1.0.0-pg18-trixie`. It is the same PostgreSQL 18 on the same Debian version, so the data stays where it is. Still, make a copy first and prove that it opens in the new image.
+
+On the server, as `deploy`:
+
+```bash
+cd /opt/focacceria
+# 1. a copy of the database
+docker exec focacceria-db-1 pg_dump -U focacceria -Fc focacceria > backups/before-pgvector.dump
+ls -lh backups/before-pgvector.dump
+
+# 2. open the copy in the new image, in a separate container that touches nothing else
+docker run -d --name pgcheck -e POSTGRES_USER=focacceria -e POSTGRES_PASSWORD=check -e POSTGRES_DB=focacceria pgvector/pgvector:1.0.0-pg18-trixie
+sleep 10
+docker exec -i pgcheck pg_restore -U focacceria -d focacceria --exit-on-error < backups/before-pgvector.dump && echo RESTORED
+
+# 3. both must show the same numbers
+for c in focacceria-db-1 pgcheck; do docker exec $c psql -U focacceria -Atc "select count(*), md5(string_agg(key || md5(value::text), '' order by key)) from kv"; done
+docker rm -f -v pgcheck
+```
+
+If `RESTORED` appears and the two lines are the same, run **Actions → Deploy → Run workflow**. The database container restarts once (under a minute without the site) and the new tables are made by themselves. If something differs, stop and don't deploy.
+
+**Going back to a version without the assistant.** Switching it off is enough in most cases: `AI_ENABLED=false` in `.env`, then
+
+```bash
+cd /opt/focacceria && IMAGE_TAG=$(cat deployed-version) docker compose -f docker-compose.prod.yml up -d backend
+```
+
+To really deploy an older commit, first take the new tables away (this deletes the assistant's chats and its approvals journal, nothing else). The older version doesn't know them and would not start:
+
+```bash
+docker exec focacceria-backend-1 alembic downgrade 0002
+docker exec focacceria-db-1 psql -U focacceria -c "DROP EXTENSION IF EXISTS vector, pg_trgm"
+```
+
+Then run **Deploy** with the older commit's ID straight away.
+
+## 10. Switching the assistant on
+
+1. In `/opt/focacceria/.env` fill in `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`, and set `AI_ENABLED=true`. Restart the backend with the command above.
+2. Check the three model names, one tiny call each (less than a cent):
+
+```bash
+docker exec focacceria-backend-1 python -m app.tools.check_models
+```

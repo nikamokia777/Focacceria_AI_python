@@ -44,11 +44,17 @@ def create_app(settings: Settings | None = None, env: Env | None = None) -> Fast
             from app.jobs.scheduler import start_scheduler
 
             scheduler = start_scheduler(app.state.env)
+        if settings.AI_ENABLED:
+            from app.ai.runtime import start_assistant  # its libraries are only loaded when it is on
+
+            await start_assistant(app.state.env)
         try:
             yield
         finally:
             if scheduler:
                 scheduler.shutdown(wait=False)
+            if app.state.env.ai:
+                await app.state.env.ai.close()
             if env is None:
                 await app.state.env.http.aclose()
                 await app.state.env.db.close()

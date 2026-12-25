@@ -18,6 +18,13 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    services:
+      db:  # the same database as on the server, for the tests of the search and of simultaneous clicks
+        image: pgvector/pgvector:1.0.0-pg18-trixie
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["127.0.0.1:5432:5432"]
+        options: --shm-size 1g --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
@@ -29,6 +36,8 @@ jobs:
       - name: Code checks (ruff)
         run: uvx ruff@0.17.8 check app tests
       - name: Tests (the JavaScript comparisons use the runner's Node)
+        env:
+          TEST_PG_URL: postgresql+asyncpg://postgres:test@127.0.0.1:5432/postgres
         run: uv run pytest -q -p no:cacheprovider
       - name: Web pages parse
         run: for f in web/*.js web/dashboard/*.js; do node --check "$f"; done

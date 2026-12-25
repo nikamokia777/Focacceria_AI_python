@@ -8,7 +8,8 @@ name: focacceria
 
 services:
   db:
-    image: postgres:18
+    # PostgreSQL 18 with vector search, on the same Debian (13, trixie) as postgres:18: another Debian could break the text indexes
+    image: pgvector/pgvector:1.0.0-pg18-trixie
     restart: unless-stopped
     environment:
       POSTGRES_USER: focacceria

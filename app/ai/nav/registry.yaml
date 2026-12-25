@@ -1,0 +1,604 @@
+# Every place of the site the assistant can lead to: pages, tabs, inner views and the important buttons.
+# The only list of places: the panel gets its addresses from here, never from a model.
+#   target: the data-assist="…" name on the page (the same as the id when it is "yes")
+#   effect: what pressing it does. The assistant never presses anything; it only outlines the place.
+# tests/ai/test_registry.py compares this file with the pages. Texts are written from the code in web/.
+
+# ── main page ────────────────────────────────────────────────────────────────
+- id: main
+  page: /
+  kind: page
+  title: {ka: "მთავარი", en: "Main"}
+  description:
+    ka: "დღის სურათი ერთ გვერდზე: მოგება ამ თვეში, დღევანდელი და თვის შემოსავალი, გადასახდელი თანხა, ყოველდღიური დავალებები, დღეს ვინ მუშაობს და რეიტინგი. მონაცემები მოდის Syrve-დან, ბანკიდან და დეშბორდის ჩანართებიდან."
+    en: "The day on one page: profit this month, today's and this month's income, what is left to pay, daily tasks, who works today and the ratings. The data comes from Syrve, the bank and the Dashboard tabs."
+  questions: ["მთავარ გვერდზე დამაბრუნე", "სად ვნახო ყველაფერი ერთად?", "სად ჩანს მოგება ამ თვეში?", "go to the main page", "where is the overview?"]
+- id: tasks.side
+  page: /
+  target: yes
+  kind: button
+  title: {ka: "დავალებების გვერდითა პანელი", en: "Tasks side panel"}
+  description:
+    ka: "ისარი მარჯვენა კიდეზე ყველა გვერდზე. ხსნის დავალებების მოკლე სიას: მონიშვნა და ახალი დავალების დამატება გვერდიდან გაუსვლელად."
+    en: "The arrow at the right edge of every page. It opens a short task list: tick tasks and add a new one without leaving the page."
+  questions: ["სად არის დავალებების ისარი?", "დავალებების პანელი როგორ გავხსნა?", "where is the tasks side panel?", "how do I open the short task list?"]
+
+# ── Dashboard ────────────────────────────────────────────────────────────────
+- id: dashboard.fixed
+  page: /dashboard/
+  hash: fixed
+  kind: tab
+  title: {ka: "ფიქსირებული ხარჯები", en: "Fixed costs"}
+  description:
+    ka: "ყოველთვიური ხარჯების ერთი სია: ქირა, კომუნალური, ინტერნეტი, ხელფასები, პროგრამა, დასუფთავება. აქ იცვლება თანხა, გადახდის დღე, მიმწოდებელი და PDF ფაილები, და ინიშნება „გადახდილი“. ყოველი თვის დასაწყისში „გადახდილი“ თავიდან იწყება. ხელფასები ბანკიდან მოდის."
+    en: "One list of monthly costs: rent, utilities, internet, salaries, program, cleaning. Change the amount, due day, provider and PDF files here, and mark a line as Paid. Paid starts over each month. Salaries come from the bank."
+  questions: ["სად მოვნიშნო, რომ ქირა გადავიხადე?", "სად ჩანს კომუნალური და ინტერნეტი?", "რომელი ხარჯის გადახდის დღე მოდის?", "where do I mark the rent as paid?", "where are monthly costs like utilities?", "attach a PDF to a fixed cost"]
+- id: dashboard.fixed.add
+  page: /dashboard/
+  hash: fixed
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "ფიქსირებული ხარჯის დამატება", en: "Add a fixed cost"}
+  description:
+    ka: "ფორმა სიის ქვემოთ: დასახელება, მიმწოდებელი, თანხა, გადახდის დღე, კომენტარი. ინახება ღილაკით „კატეგორიის დამატება“."
+    en: "The form under the list: name, provider, amount, due day, comment. Add category saves it."
+  questions: ["სად დავამატო ახალი ფიქსირებული ხარჯი?", "როგორ დავამატო ყოველთვიური გადასახადი?", "where do I add a new fixed cost?", "add a monthly cost category"]
+- id: dashboard.fixed.export
+  page: /dashboard/
+  hash: fixed
+  target: yes
+  kind: button
+  title: {ka: "ფიქსირებული ხარჯები Excel-ში", en: "Fixed costs to Excel"}
+  description: {ka: "ჩამოტვირთავს ფიქსირებული ხარჯების სიას Excel-ის ფაილად.", en: "Downloads the fixed cost list as an Excel file."}
+  questions: ["ფიქსირებული ხარჯები Excel-ში მინდა", "როგორ ჩამოვტვირთო ფიქსირებული ხარჯები?", "export fixed costs to Excel"]
+- id: dashboard.variable
+  page: /dashboard/
+  hash: variable
+  kind: tab
+  title: {ka: "ცვლადი ხარჯები", en: "Variable costs"}
+  description:
+    ka: "არჩეული თვის ერთჯერადი ხარჯები: საქონელი, ქილები, შეფუთვა, სხვა. ყოველ ხაზს აქვს თარიღი, ტიპი, თანხა, სტატუსი და კომენტარი. ივსება ხელით."
+    en: "One-off costs of the chosen month: goods, jars, packaging, other. Each line has a date, type, amount, status and comment. Typed by hand."
+  questions: ["სად ჩანს შეფუთვის და ქილების ხარჯი?", "სად არის ერთჯერადი ხარჯები?", "where are packaging costs?", "where can I see one-off costs?"]
+- id: dashboard.variable.add
+  page: /dashboard/
+  hash: variable
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "ცვლადი ხარჯის დამატება", en: "Add a variable cost"}
+  description: {ka: "ფორმა ცვლად ხარჯებში: თარიღი, ტიპი, დასახელება, თანხა, კომენტარი.", en: "The form in Variable costs: date, type, name, amount, comment."}
+  questions: ["სად ჩავწერო, რომ შეფუთვა ვიყიდე?", "როგორ დავამატო ცვლადი ხარჯი?", "where do I enter a packaging purchase?", "add a variable cost"]
+- id: dashboard.variable.export
+  page: /dashboard/
+  hash: variable
+  target: yes
+  kind: button
+  title: {ka: "ცვლადი ხარჯები Excel-ში", en: "Variable costs to Excel"}
+  description: {ka: "ჩამოტვირთავს არჩეული თვის ცვლად ხარჯებს Excel-ის ფაილად.", en: "Downloads the chosen month's variable costs as an Excel file."}
+  questions: ["ცვლადი ხარჯები Excel-ში გადმოწერა", "როგორ ჩამოვტვირთო ცვლადი ხარჯები?", "export variable costs to Excel"]
+- id: dashboard.live
+  page: /dashboard/
+  hash: live
+  kind: tab
+  title: {ka: "შემოსავალი ახლა", en: "Live income"}
+  description:
+    ka: "დღევანდელი გაყიდვები Syrve-დან, ახლდება ყოველ 2 წუთში. ჩანს შემოსავალი, შეკვეთები, გადახდის ტიპები (ნაღდი, ბარათი, Wolt, Glovo, Bolt), საათები, კვირის დღეები, ჩამოწერები. ტიპზე დაჭერით გამოჩნდება მისი ყველა გადახდა."
+    en: "Today's sales from Syrve, refreshed every 2 minutes. Shows income, orders, payment types (cash, card, Wolt, Glovo, Bolt), hours, weekdays and write-offs. Click a payment type to see all its payments."
+  questions: ["დღეს რამდენი ვივაჭრეთ, სად ვნახო?", "სად ჩანს ნაღდი და ბარათი?", "რომელ საათში გვაქვს მეტი გაყიდვა?", "where are today's sales?", "sales by hour", "where do I see cash and card payments?"]
+- id: dashboard.live.dates
+  page: /dashboard/
+  hash: live
+  target: yes
+  kind: button
+  title: {ka: "შემოსავლის თარიღების არჩევა", en: "Choose dates for income"}
+  description: {ka: "კალენდარი შემოსავლის ჩანართში: აირჩიეთ ერთი დღე ან პერიოდი, მაგალითად გუშინ ან წინა კვირა.", en: "The calendar in the income tab: pick one day or a period, such as yesterday or last week."}
+  questions: ["გუშინდელი გაყიდვები სად ვნახო?", "წინა კვირის შემოსავალი როგორ ვნახო?", "how do I see yesterday's sales?", "sales for another date"]
+- id: dashboard.live.refresh
+  page: /dashboard/
+  hash: live
+  target: yes
+  kind: button
+  title: {ka: "შემოსავლის განახლება", en: "Refresh income"}
+  description: {ka: "თავიდან კითხულობს გაყიდვებს Syrve-დან.", en: "Reads the sales from Syrve again."}
+  questions: ["გაყიდვები როგორ განვაახლო?", "შემოსავალი არ ახლდება", "refresh live income"]
+- id: dashboard.monthly
+  page: /dashboard/
+  hash: monthly
+  kind: tab
+  title: {ka: "თვიური შემოსავალი", en: "Monthly income"}
+  description:
+    ka: "შემოსავალი და მოგება თვეების მიხედვით. მოგება = შემოსავალი − საკვები − ჩამოწერები − ფიქსირებული − ცვლადი − აპების ხარჯი. თვეზე დაჭერით ჩანს ჩამოწერები და რა დააკავეს Wolt-მა, Glovo-მ და Bolt-მა, ინვოისების შემოწმებით."
+    en: "Income and profit by month. Profit = income − food − write-offs − fixed − variable − app costs. Click a month to see its write-offs and what Wolt, Glovo and Bolt kept, with the invoice check."
+  questions: ["წინა თვის მოგება სად ვნახო?", "რამდენი დააკავა Wolt-მა, სად ჩანს?", "სად მოწმდება Glovo-ს ინვოისი ბანკთან?", "where is last month's profit?", "what did Wolt, Glovo and Bolt take from us?", "compare income by month"]
+- id: dashboard.monthly.export
+  page: /dashboard/
+  hash: monthly
+  target: yes
+  kind: button
+  title: {ka: "თვიური შემოსავალი Excel-ში", en: "Monthly income to Excel"}
+  description: {ka: "ჩამოტვირთავს თვეების ცხრილს Excel-ის ფაილად.", en: "Downloads the table of months as an Excel file."}
+  questions: ["თვეების მოგება Excel-ში", "თვიური შემოსავლის ჩამოტვირთვა", "export monthly income to Excel"]
+- id: dashboard.menu
+  page: /dashboard/
+  hash: menu
+  kind: tab
+  title: {ka: "მენიუ", en: "Menu"}
+  description:
+    ka: "კერძები Syrve-დან: რამდენი გაიყიდა, ფასი, რეცეპტის თვითღირებულება, მარჟა და Food cost. კერძზე დაჭერით იხსნება რეცეპტი და სატესტო რეჟიმი, სადაც ფასის ან ინგრედიენტის შეცვლის შედეგი ჩანს შენახვის გარეშე."
+    en: "Dishes from Syrve: how many sold, price, recipe cost, margin and food cost. Click a dish for its recipe and the test mode, where you see the effect of another price or ingredient without saving anything."
+  questions: ["კერძის თვითღირებულება სად ვნახო?", "სად არის რეცეპტები?", "რომელი კერძი იყიდება ყველაზე მეტად?", "where is the cost price of a dish?", "which dishes sell best?", "where can I test a new price?"]
+- id: dashboard.menu.new_dish
+  page: /dashboard/
+  hash: menu
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "ახალი კერძი", en: "New dish"}
+  description:
+    ka: "ხსნის ფორმას ოთხ ნაბიჯად: სახელი, ჯგუფი, ინგრედიენტები, ფასი. ითვლის მინიმალურ და რეკომენდებულ ფასს. კერძი ინახება მხოლოდ დეშბორდში, Syrve-ში არ იგზავნება."
+    en: "Opens a form in four steps: name, group, ingredients, price. It works out the lowest and the suggested price. The dish is saved only in the Dashboard, not in Syrve."
+  questions: ["როგორ დავამატო ახალი კერძი?", "ახალი კერძის ფასი სად გამოვთვალო?", "how do I add a new dish?", "calculate the price of a new dish"]
+- id: dashboard.menu.chart
+  page: /dashboard/
+  hash: menu
+  target: yes
+  kind: button
+  title: {ka: "მენიუს თვეების დიაგრამა", en: "Menu monthly chart"}
+  description: {ka: "ღილაკი „თვეების დიაგრამა“ აჩვენებს კერძების გაყიდვას თვეების მიხედვით.", en: "The Monthly chart button shows dish sales by month."}
+  questions: ["კერძების გაყიდვა თვეების მიხედვით", "მენიუს დიაგრამა სად არის?", "chart of dish sales by month"]
+- id: dashboard.menu.word
+  page: /dashboard/
+  hash: menu
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "რეცეპტები Word-ში", en: "Recipes as Word"}
+  description: {ka: "ჩამოტვირთავს მონიშნული ან ყველა კერძის რეცეპტის ბარათს Word-ის ფაილად, დასაბეჭდად. ჩამოტვირთვამდე სახელები იცვლება.", en: "Downloads recipe cards of the ticked or all dishes as a Word file for printing. Names can be edited first."}
+  questions: ["რეცეპტი როგორ დავბეჭდო?", "რეცეპტები Word-ში მინდა", "how do I print recipes?", "download recipe cards"]
+- id: dashboard.menu.export
+  page: /dashboard/
+  hash: menu
+  target: yes
+  kind: button
+  title: {ka: "მენიუ Excel-ში", en: "Menu to Excel"}
+  description: {ka: "ჩამოტვირთავს კერძების ცხრილს ფასებით, თვითღირებულებით და მარჟით Excel-ში.", en: "Downloads the dish table with prices, cost and margin as Excel."}
+  questions: ["მენიუს ცხრილი Excel-ში", "კერძების მარჟა Excel-ში ჩამოტვირთვა", "export the menu to Excel"]
+- id: dashboard.menu.commission
+  page: /dashboard/
+  hash: menu
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "აპების საკომისიო", en: "App commission"}
+  description: {ka: "Wolt-ის, Glovo-ს და Bolt-ის საკომისიოს პროცენტი. იწერება ერთხელ, კონტრაქტიდან; მიტანის მარჟა ამით ითვლება.", en: "The commission percent of Wolt, Glovo and Bolt. Typed once, from the contract; the delivery margin is counted with it."}
+  questions: ["Wolt-ის საკომისიოს პროცენტი სად ჩავწერო?", "აპების პროცენტი სად იცვლება?", "where do I set the Wolt commission percent?"]
+- id: dashboard.debts
+  page: /dashboard/
+  hash: debts
+  view: debts
+  kind: tab
+  title: {ka: "ვალები", en: "Debts"}
+  description:
+    ka: "რამდენი გვმართებს თითოეული მომწოდებლის: rs.ge-ს ზედნადებებს აკლდება დაბრუნებები და BOG / TBC გადარიცხვები. მომწოდებელზე დაჭერით ჩანს მისი ზედნადებები, პროდუქტები და გადახდები."
+    en: "How much we owe each supplier: rs.ge waybills minus returns and BOG / TBC transfers. Click a supplier to see its waybills, products and payments."
+  questions: ["რომელ მომწოდებელს რამდენი გვმართებს, სად ვნახო?", "მომწოდებლების ვალები მაჩვენე", "where do I see what we owe suppliers?", "show supplier debts"]
+- id: dashboard.debts.nowb
+  page: /dashboard/
+  hash: debts
+  view: nowb
+  kind: view
+  title: {ka: "გადარიცხვები ზედნადების გარეშე", en: "Transfers without a waybill"}
+  description: {ka: "ბანკის გადარიცხვები, რომელთა მიმღები არცერთ ზედნადებზე არ არის. აქ მიუთითებთ, ვინ არის მიმღები, ველოდებით ზედნადებს თუ სხვა ხარჯია.", en: "Bank transfers whose recipient is on no waybill. Here you say who it is, whether a waybill is coming, or that it is another expense."}
+  questions: ["გადავრიცხე და ზედნადები არ არის, სად ვნახო?", "ზედნადების გარეშე გადახდები", "transfers with no waybill", "we paid but there is no waybill"]
+- id: dashboard.debts.cards
+  page: /dashboard/
+  hash: debts
+  view: cards
+  kind: view
+  title: {ka: "ბარათით გადახდები", en: "Card payments"}
+  description: {ka: "ბარათით გადახდები, რომლებიც მომწოდებელს უნდა დაუკავშირდეს. ვალს აკლდება მხოლოდ დადასტურების შემდეგ.", en: "Card payments that must be matched to a supplier. They count against the debt only after you confirm."}
+  questions: ["ბარათით გადახდა სად დავადასტურო?", "მომწოდებელს ბარათით გადავუხადე, სად ჩანს?", "confirm a card payment", "where are card payments to suppliers?"]
+- id: dashboard.debts.problems
+  page: /dashboard/
+  hash: debts
+  view: problems
+  kind: view
+  title: {ka: "ვალების პრობლემები", en: "Debt problems"}
+  description: {ka: "სადაც სახელი ემთხვევა, მაგრამ საიდენტიფიკაციო კოდი არა, გადარიცხვა სხვაზეა, ან გადარიცხვა საერთოდ არ არის. აქ ადასტურებთ სწორ მომწოდებელს.", en: "Where the name matches but the tax ID does not, the transfer went to somebody else, or there is no transfer at all. Here you confirm the right supplier."}
+  questions: ["ს/კ არ ემთხვევა, სად გავასწორო?", "პრობლემა წერია მომწოდებელთან, სად ვნახო მიზეზი?", "supplier name matches but the code doesn't", "where are the debt problems?"]
+- id: dashboard.debts.over
+  page: /dashboard/
+  hash: debts
+  view: over
+  kind: view
+  title: {ka: "ზედმეტი გადახდა", en: "Overpaid"}
+  description: {ka: "მომწოდებლები, რომლებსაც ზედნადებებზე მეტი აქვთ გადახდილი.", en: "Suppliers who were paid more than their waybills."}
+  questions: ["ვის გადავუხადეთ ზედმეტი?", "ზედმეტად გადახდილი თანხა სად ჩანს?", "which suppliers did we overpay?"]
+- id: dashboard.debts.exp
+  page: /dashboard/
+  hash: debts
+  view: exp
+  kind: view
+  title: {ka: "ხარჯები", en: "Expenses"}
+  description:
+    ka: "ყველა გასული ფული არჩეულ პერიოდში: BOG და TBC გადარიცხვები, ბარათით გადახდები და სალაროდან ამოღებული ნაღდი (Syrve). იფილტრება წყაროთი, ტიპით და ბარათით; გადახდა შეიძლება მოინიშნოს, როგორც „არ არის ხარჯი“."
+    en: "All money that went out in the chosen period: BOG and TBC transfers, card payments and cash taken from the till (Syrve). Filter by source, type and card; a payment can be marked as not an expense."
+  questions: ["სად ჩანს ხარჯები?", "რაში დაიხარჯა ფული?", "ბანკიდან რა გავიდა ამ თვეში?", "where can I see expenses?", "what did we spend money on?", "cash taken from the till"]
+- id: dashboard.debts.exp.export
+  page: /dashboard/
+  hash: debts
+  view: exp
+  target: yes
+  kind: button
+  title: {ka: "ხარჯები Excel-ში", en: "Expenses to Excel"}
+  description: {ka: "ჩამოტვირთავს ნაჩვენებ ხარჯებს Excel-ის ფაილად.", en: "Downloads the shown expenses as an Excel file."}
+  questions: ["ხარჯების ჩამოტვირთვა Excel-ში", "გახარჯული თანხები Excel-ში მინდა", "export expenses to Excel"]
+- id: dashboard.debts.refresh
+  page: /dashboard/
+  hash: debts
+  view: debts
+  target: yes
+  kind: button
+  title: {ka: "ვალების განახლება", en: "Refresh debts"}
+  description: {ka: "თავიდან კითხულობს ზედნადებებს rs.ge-დან და გადარიცხვებს ბანკიდან.", en: "Reads the waybills from rs.ge and the bank transfers again."}
+  questions: ["ახალი ზედნადები ვალებში არ ჩანს", "ვალები როგორ განვაახლო?", "refresh the debts"]
+- id: dashboard.debts.export
+  page: /dashboard/
+  hash: debts
+  view: debts
+  target: yes
+  kind: button
+  title: {ka: "ვალები Excel-ში", en: "Debts to Excel"}
+  description: {ka: "ჩამოტვირთავს მომწოდებლების ვალებს Excel-ის ფაილად.", en: "Downloads the supplier debts as an Excel file."}
+  questions: ["ვალები Excel-ში ჩამოტვირთვა", "მომწოდებლების ვალის ფაილი მინდა", "export supplier debts to Excel"]
+- id: dashboard.debts.bank_settings
+  page: /dashboard/
+  hash: debts
+  view: debts
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "ბანკის პარამეტრები", en: "Bank settings"}
+  description: {ka: "ვალების ჩანართის ბოლოში: თარიღი, საიდანაც ითვლება ზედნადებები და გადარიცხვები, და BOG-ის ანგარიშები.", en: "At the bottom of the Debts tab: the date from which waybills and transfers count, and the BOG accounts."}
+  questions: ["ბანკის ანგარიში სად დავამატო?", "რომელი თარიღიდან ითვლება ვალები, სად იცვლება?", "where are the bank settings?", "add a BOG account"]
+- id: dashboard.ratings
+  page: /dashboard/
+  hash: ratings
+  kind: tab
+  title: {ka: "რეიტინგები", en: "Ratings"}
+  description: {ka: "Wolt-ის, Glovo-ს და Bolt-ის რეიტინგების ისტორია. ციფრები ხელით იწერება; თვითონ შეფასებების ტექსტი აქ არ ჩანს.", en: "The history of the Wolt, Glovo and Bolt ratings. The numbers are typed by hand; the review texts are not here."}
+  questions: ["Wolt-ის რეიტინგი სად ჩანს?", "რა შეფასება გვაქვს აპებში?", "where are our app ratings?", "Glovo rating history"]
+- id: dashboard.ratings.add
+  page: /dashboard/
+  hash: ratings
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "რეიტინგის დამატება", en: "Add a rating"}
+  description: {ka: "ფორმა: თარიღი, აპი, რეიტინგი, შეფასებების რაოდენობა, კომენტარი.", en: "The form: date, app, rating, number of reviews, comment."}
+  questions: ["ახალი რეიტინგი სად ჩავწერო?", "რეიტინგის დამატება", "where do I enter a new rating?"]
+- id: dashboard.employees
+  page: /dashboard/
+  hash: employees
+  kind: tab
+  title: {ka: "თანამშრომლები", en: "Employees"}
+  description:
+    ka: "ვინ მუშაობს დღეს, ცვლების კალენდარი, თვის საათები და ზეგანაკვეთური, თანამშრომლების სია როლით და განაკვეთით. ხელფასები მოდის ბანკიდან („ხელფასი“ დანიშნულებაში)."
+    en: "Who works today, the shift calendar, the month's hours and overtime, and the list of employees with role and rate. Salaries come from the bank (transfers with „ხელფასი“ in the purpose)."
+  questions: ["ხელფასები სად ვნახო?", "დღეს ვინ მუშაობს?", "ვინ რამდენი საათი იმუშავა?", "where are the salaries?", "who is working today?", "employee hours this month"]
+- id: dashboard.employees.add
+  page: /dashboard/
+  hash: employees
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "თანამშრომლის დამატება", en: "Add an employee"}
+  description: {ka: "ღილაკი „+ თანამშრომელი“ სიას ახალ ხაზს უმატებს: სახელი, როლი, ანაზღაურების ტიპი, განაკვეთი.", en: "The + Employee button adds a line to the list: name, role, pay type, rate."}
+  questions: ["ახალი თანამშრომელი სად დავამატო?", "ახალი მზარეული ავიყვანე, სად ჩავწერო?", "how do I add an employee?", "we hired a new cook"]
+- id: dashboard.employees.shifts
+  page: /dashboard/
+  hash: employees
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "ცვლების კალენდარი", en: "Shift calendar"}
+  description: {ka: "დააჭირეთ დღეს კალენდარში, შემდეგ „+ ცვლა“: თანამშრომელი, დაწყება, დასრულება, ზეგანაკვეთური.", en: "Click a day in the calendar, then + Shift: employee, start, end, overtime."}
+  questions: ["ცვლა სად ჩავწერო?", "გრაფიკი სად არის?", "ზეგანაკვეთური სად ვწერო?", "how do I add a shift?", "where is the work schedule?"]
+- id: dashboard.tasks
+  page: /dashboard/
+  hash: tasks
+  kind: tab
+  title: {ka: "დავალებები", en: "Tasks"}
+  description: {ka: "დავალებების სრული სია: ყოველდღიური (ყოველ დღე თავიდან იწყება) და ზოგადი, ვადით და პასუხისმგებლით.", en: "The full task list: daily tasks, which start over every day, and overall tasks with a due date and assignee."}
+  questions: ["დავალებების სია მაჩვენე", "რა დავალებებია დარჩენილი?", "where are the tasks?", "show the to-do list"]
+- id: dashboard.tasks.add_daily
+  page: /dashboard/
+  hash: tasks
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "ყოველდღიური დავალების დამატება", en: "Add a daily task"}
+  description: {ka: "ფორმა დავალებისთვის, რომელიც ყოველ დღე მეორდება: დავალება და პასუხისმგებელი.", en: "The form for a task that repeats every day: task and assignee."}
+  questions: ["ყოველდღიური დავალება როგორ დავამატო?", "დავალება, რომელიც ყოველ დღე მეორდება", "add a daily task", "task that repeats every day"]
+- id: dashboard.tasks.add_overall
+  page: /dashboard/
+  hash: tasks
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "ზოგადი დავალების დამატება", en: "Add an overall task"}
+  description: {ka: "ფორმა ერთჯერადი დავალებისთვის: დავალება, პასუხისმგებელი, ვადა.", en: "The form for a one-time task: task, assignee, due date."}
+  questions: ["ახალი დავალება სად დავამატო?", "დავალება ვადით როგორ დავამატო?", "where do I add a task with a deadline?", "give someone a task"]
+- id: dashboard.documents
+  page: /dashboard/
+  hash: documents
+  view: all
+  kind: tab
+  title: {ka: "დოკუმენტები", en: "Documents"}
+  description:
+    ka: "Wolt-ის, Glovo-ს და Bolt-ის ანგარიშები და ინვოისები Gmail-იდან, ფაილებით. იძებნება ტექსტით, იფილტრება აპით და თარიღით. მონიშნული დოკუმენტი ემატება „გასაგზავნში“."
+    en: "Wolt, Glovo and Bolt reports and invoices from Gmail, with their files. Search by text, filter by app and date. Ticked documents can be added to To send."
+  questions: ["სად არის Wolt-ის ინვოისები?", "Bolt-ის ანგარიში სად ვნახო?", "Glovo-ს დოკუმენტები", "where are the Wolt invoices?", "find a Bolt report"]
+- id: dashboard.documents.out
+  page: /dashboard/
+  hash: documents
+  view: out
+  kind: view
+  title: {ka: "გასაგზავნი დოკუმენტები", en: "Documents to send"}
+  description: {ka: "ანგარიშები, რომლებიც ბუღალტერთან გაგზავნას ელოდება. იგზავნება მხოლოდ მას შემდეგ, რაც ადამიანი დაამტკიცებს.", en: "Reports waiting to be sent to the accountant. They are sent only after a person approves."}
+  questions: ["ბუღალტერს ინვოისები როგორ გავუგზავნო?", "დოკუმენტების დამტკიცება სად არის?", "send invoices to the accountant", "approve documents"]
+- id: dashboard.documents.recipients
+  page: /dashboard/
+  hash: documents
+  view: out
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "დოკუმენტების მიმღებები", en: "Document recipients"}
+  description: {ka: "ელფოსტის მისამართები, სადაც დოკუმენტები იგზავნება, და ავტომატური გაგზავნის ჩართვა.", en: "The email addresses the documents go to, and the switch for automatic sending."}
+  questions: ["ბუღალტრის ელფოსტა სად შევცვალო?", "ავტომატური გაგზავნა სად ირთვება?", "change the accountant's email", "turn on automatic sending"]
+- id: dashboard.documents.download
+  page: /dashboard/
+  hash: documents
+  view: all
+  target: yes
+  kind: button
+  title: {ka: "დოკუმენტების ჩამოტვირთვა", en: "Download documents"}
+  description: {ka: "ღილაკები სიის ზემოთ: მონიშნული ან ყველა ნაჩვენები დოკუმენტის ჩამოტვირთვა ერთ ZIP ფაილად.", en: "The buttons above the list: download the ticked or all shown documents as one ZIP file."}
+  questions: ["ყველა ინვოისი ერთად როგორ ჩამოვტვირთო?", "დოკუმენტების ZIP", "download all invoices at once"]
+- id: dashboard.documents.refresh
+  page: /dashboard/
+  hash: documents
+  view: all
+  target: yes
+  kind: button
+  title: {ka: "დოკუმენტების განახლება", en: "Refresh documents"}
+  description: {ka: "ამოწმებს Gmail-ს ახალ ანგარიშებზე.", en: "Checks Gmail for new reports."}
+  questions: ["ახალი ინვოისი არ ჩანს, როგორ შევამოწმო Gmail?", "დოკუმენტების განახლება", "check Gmail for new reports"]
+- id: dashboard.documents.gmail
+  page: /dashboard/
+  hash: documents
+  view: all
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "Gmail-ის კავშირი", en: "Gmail connection"}
+  description: {ka: "დოკუმენტების ჩანართის ბოლოში ჩანს, რომელი Gmail არის მიერთებული, და ღილაკი „გათიშვა“. თუ მიერთებული არ არის, იქვეა „Gmail-ის მიერთება“.", en: "At the bottom of the Documents tab: which Gmail is connected, and Disconnect. When none is connected, the tab shows Connect Gmail."}
+  questions: ["რომელი Gmail არის მიერთებული?", "Gmail როგორ გავთიშო?", "which Gmail account is connected?", "disconnect Gmail"]
+
+# ── PriceCheck ───────────────────────────────────────────────────────────────
+- id: pricecheck.products
+  page: /pricecheck
+  hash: products
+  kind: tab
+  title: {ka: "პროდუქტები", en: "Products"}
+  description: {ka: "შესასყიდი პროდუქტები შეთანხმებული ფასით, მომწოდებლით, კონტაქტით და rs.ge კოდით. ზედნადების ფასი ამ სიას ედარება. ხაზზე ფანქრით იხსნება რედაქტირება, სადაც ფასი იცვლება.", en: "The products we buy, with the agreed price, supplier, contact and rs.ge code. Waybill prices are compared with this list. The pencil on a line opens editing, where the price is changed."}
+  questions: ["მოცარელას შეთანხმებული ფასი სად ვნახო?", "პროდუქტის ფასი სად შევცვალო?", "where do I change a product's price?", "agreed prices of products", "where is the product list?"]
+- id: pricecheck.products.add
+  page: /pricecheck
+  hash: products
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "პროდუქტის დამატება", en: "Add a product"}
+  description: {ka: "ხსნის ფორმას: ტიპი, კატეგორია, დასახელება, rs.ge კოდი, მომწოდებელი, ტელეფონი, ზომა, ფასი.", en: "Opens the form: type, category, name, rs.ge code, supplier, phone, size, price."}
+  questions: ["სად დავამატო ახალი პროდუქტი?", "ახალი მომწოდებელი როგორ დავამატო?", "where do I add a new product?", "how do I add a new supplier?"]
+- id: pricecheck.products.csv
+  page: /pricecheck
+  hash: products
+  target: yes
+  kind: button
+  title: {ka: "პროდუქტების ჩამოტვირთვა", en: "Download products"}
+  description: {ka: "ჩამოტვირთავს ნაჩვენებ პროდუქტებს CSV ფაილად, რომელიც Excel-ში იხსნება.", en: "Downloads the shown products as a CSV file that opens in Excel."}
+  questions: ["პროდუქტების სია Excel-ში", "ფასების სიის ჩამოტვირთვა", "download the product list"]
+- id: pricecheck.semi
+  page: /pricecheck
+  hash: semi
+  kind: tab
+  title: {ka: "ნახევარფაბრიკატები", en: "Semi-finished"}
+  description: {ka: "ნახევარფაბრიკატები და მათი რეცეპტები Syrve-დან, თვითღირებულებით: სოუსები, ცომი და სხვა. დაჭერით იხსნება რეცეპტი.", en: "Semi-finished goods and their recipes from Syrve with cost prices: sauces, dough and so on. Click one for its recipe."}
+  questions: ["სოუსის რეცეპტი სად არის?", "ცომის თვითღირებულება სად ვნახო?", "where is the recipe of a sauce?", "cost of our dough"]
+- id: pricecheck.distributors
+  page: /pricecheck
+  hash: distributors
+  kind: tab
+  title: {ka: "დისტრიბუცია", en: "Distributors"}
+  description: {ka: "მომწოდებლების ბარათები: საკონტაქტო პირი, ტელეფონი და მათი პროდუქტები.", en: "Supplier cards: contact person, phone and their products."}
+  questions: ["მომწოდებლის ტელეფონი სად ვნახო?", "ვინ გვაწვდის ფქვილს?", "where is a supplier's phone number?", "list of distributors"]
+- id: pricecheck.bazaar
+  page: /pricecheck
+  hash: bazaar
+  kind: tab
+  title: {ka: "ბაზარი", en: "Bazaar"}
+  description: {ka: "ბაზარში ნაყიდი პროდუქტები, გამყიდველები და ფასები.", en: "Products bought at the bazaar, the sellers and the prices."}
+  questions: ["ბაზრის ფასები სად არის?", "ბაზრის გამყიდველები", "bazaar prices", "where are the market sellers?"]
+- id: pricecheck.bazaar.add
+  page: /pricecheck
+  hash: bazaar
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "ბაზრის პროდუქტის დამატება", en: "Add a bazaar product"}
+  description: {ka: "ხსნის პროდუქტის ფორმას ტიპით „ბაზარი“.", en: "Opens the product form with the type Bazaar."}
+  questions: ["ბაზრის გამყიდველი როგორ დავამატო?", "ბაზრის ახალი პროდუქტი", "add a bazaar seller"]
+- id: pricecheck.orders
+  page: /pricecheck
+  hash: orders
+  kind: tab
+  title: {ka: "შეკვეთები", en: "Orders"}
+  description: {ka: "შეკვეთის შედგენა: პროდუქტს უმატებთ „+“-ით, ან თანამშრომელი სიას წერს Telegram-ის ჯგუფში. შეკვეთა მომწოდებლებად ჯგუფდება.", en: "Build an order: add products with +, or staff write the list in the Telegram group. The order is grouped by supplier."}
+  questions: ["შეკვეთა სად გავაკეთო?", "რა გვაქვს შესაკვეთი?", "where do I make an order?", "current order list"]
+- id: pricecheck.orders.send
+  page: /pricecheck
+  hash: orders
+  target: yes
+  kind: button
+  effect: sends
+  title: {ka: "შეკვეთის გაგზავნა მომწოდებელთან", en: "Send an order to a supplier"}
+  description: {ka: "შეკვეთების პანელში ყოველ მომწოდებელს აქვს WhatsApp-ის ღილაკი მზა ტექსტით და ღილაკი „მივიღე“, რომელიც შეკვეთას ისტორიაში გადაიტანს.", en: "In the order panel each supplier has a WhatsApp button with a ready text, and a Received button that moves the order to History."}
+  questions: ["შეკვეთა WhatsApp-ით როგორ გავგზავნო?", "მივიღე შეკვეთა, სად მოვნიშნო?", "send an order on WhatsApp", "mark an order as received"]
+- id: pricecheck.storage
+  page: /pricecheck
+  hash: storage
+  view: compare
+  kind: tab
+  title: {ka: "საწყობი", en: "Storage"}
+  description: {ka: "ნაშთების შედარება: MyStorage (ჩვენი დათვლა) და Syrve, სხვაობით. აქ იწერება მინიმუმი; როცა ნაშთი მინიმუმამდე ჩამოვა, ბოტი ჯგუფში წერს.", en: "Stock compared: MyStorage (our own count) and Syrve, with the difference. Minimums are set here; when stock falls to the minimum the bot writes to the group."}
+  questions: ["რა გვაქვს საწყობში?", "მინიმალური ნაშთი სად დავაყენო?", "რომელი პროდუქტი იწურება?", "what is in stock?", "set a minimum stock level", "which products are running low?"]
+- id: pricecheck.storage.syrve
+  page: /pricecheck
+  hash: storage
+  view: syrve
+  kind: view
+  title: {ka: "საწყობი: Syrve-ის ნაშთი", en: "Storage: Syrve stock"}
+  description: {ka: "ნაშთი Syrve-დან საწყობების მიხედვით, დღეს ან წარსული დღის ბოლოს.", en: "Stock from Syrve by store, today or at the end of a past day."}
+  questions: ["გუშინდელი ნაშთი სად ვნახო?", "Syrve-ის ნაშთი თარიღით", "stock on a past date", "Syrve stock balance"]
+- id: pricecheck.storage.my
+  page: /pricecheck
+  hash: storage
+  view: my
+  kind: view
+  title: {ka: "საწყობი: MyStorage", en: "Storage: MyStorage"}
+  description: {ka: "ჩვენი საწყობი: ინვენტარიზაციას ემატება დადასტურებული ზედნადებები და ბაზარი, აკლდება გაყიდვები და ჩამოწერები. პროდუქტზე დაჭერით ჩანს მოძრაობები; ნაშთი ხელით სწორდება.", en: "Our own warehouse: the stocktake plus approved waybills and bazaar, minus sales and write-offs. Click a product for its movements; the amount can be corrected by hand."}
+  questions: ["პროდუქტის მოძრაობა სად ვნახო?", "ნაშთი ხელით როგორ გავასწორო?", "MyStorage გახსენი", "movements of a product", "correct a stock amount by hand"]
+- id: pricecheck.storage.buys
+  page: /pricecheck
+  hash: storage
+  view: buys
+  kind: view
+  title: {ka: "MyStorage: ბაზრის შესყიდვები", en: "MyStorage: bazaar purchases"}
+  description: {ka: "Telegram-ში „მივიღეთ:“-ით ჩაწერილი შესყიდვები: რაოდენობა, თანხა, საშუალო ფასი და შედარება წინა პერიოდთან.", en: "Purchases written in Telegram with „მივიღეთ:“: quantity, money, average price and the change from the previous period."}
+  questions: ["ბაზარში რა ვიყიდეთ ამ კვირაში?", "ბაზრის ხარჯი სად ჩანს?", "what did we buy at the bazaar this week?"]
+- id: pricecheck.storage.cooks
+  page: /pricecheck
+  hash: storage
+  view: cooks
+  kind: view
+  title: {ka: "MyStorage: მომზადებული", en: "MyStorage: cooked"}
+  description: {ka: "Telegram-ში „მოვამზადეთ:“-ით ჩაწერილი ნახევარფაბრიკატები: რაოდენობა, თვითღირებულება, ვარგისიანობის ვადა.", en: "Semi-finished goods written in Telegram with „მოვამზადეთ:“: quantity, cost and shelf life."}
+  questions: ["რა მოამზადა სამზარეულომ?", "სოუსს ვადა როდის გასდის?", "what did the kitchen prepare?", "expiry of prepared food"]
+- id: pricecheck.storage.stocktake
+  page: /pricecheck
+  hash: storage
+  view: my
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "ინვენტარიზაციის ატვირთვა", en: "Upload a stocktake"}
+  description: {ka: "ხსნის ფანჯარას, სადაც ატვირთავთ დათვლის Excel ფაილს და მიუთითებთ დათვლის თარიღს.", en: "Opens the window where you upload the count's Excel file and set the count date."}
+  questions: ["ინვენტარიზაცია სად ავტვირთო?", "დავთვალეთ საწყობი, ახლა რა ვქნა?", "upload a stocktake", "we counted the stock, where do I enter it?"]
+- id: pricecheck.storage.excel
+  page: /pricecheck
+  hash: storage
+  view: my
+  target: yes
+  kind: button
+  title: {ka: "დათვლის ფორმა Excel-ში", en: "Count sheet in Excel"}
+  description: {ka: "ჩამოტვირთავს Excel-ის ფორმას, სადაც დათვლილ რაოდენობას წერთ სვეტში „ფაქტიური“.", en: "Downloads the Excel sheet where you write the counted amounts in the „ფაქტიური“ column."}
+  questions: ["დათვლის ფორმა სად ჩამოვტვირთო?", "ინვენტარიზაციის ცარიელი Excel", "download the stock count sheet"]
+- id: pricecheck.storage.history
+  page: /pricecheck
+  hash: storage
+  view: my
+  target: yes
+  kind: button
+  title: {ka: "საწყობის ისტორია", en: "Storage history"}
+  description: {ka: "ატვირთული ინვენტარიზაციები, დადასტურებული სხვაობები და ხელით ცვლილებები.", en: "Uploaded stocktakes, confirmed differences and hand edits."}
+  questions: ["ნაშთი ვინ შეცვალა ხელით?", "ძველი ინვენტარიზაციები სად არის?", "past stocktakes", "history of stock changes"]
+- id: pricecheck.report
+  page: /pricecheck
+  hash: report
+  kind: tab
+  title: {ka: "რეპორტი", en: "Report"}
+  description: {ka: "საქონლის ხარჯი: რამდენი პროდუქტი წაიღო გაყიდვებმა რეცეპტით არჩეულ პერიოდში, საშუალოდ დღეში და ღირებულებით.", en: "Stock usage: how much of each product sales took by recipe in the chosen period, per day on average and in money."}
+  questions: ["რამდენი ყველი დავხარჯეთ თვეში?", "დღეში საშუალოდ რამდენი ფქვილი იხარჯება?", "how much cheese do we use per day?", "product usage report"]
+- id: pricecheck.report.csv
+  page: /pricecheck
+  hash: report
+  target: yes
+  kind: button
+  title: {ka: "საქონლის ხარჯის ჩამოტვირთვა", en: "Download stock usage"}
+  description: {ka: "ჩამოტვირთავს საქონლის ხარჯის ცხრილს CSV ფაილად.", en: "Downloads the stock usage table as a CSV file."}
+  questions: ["რეპორტი Excel-ში", "საქონლის ხარჯის ფაილი", "download the usage report"]
+- id: pricecheck.mistakes
+  page: /pricecheck
+  hash: mistakes
+  kind: tab
+  title: {ka: "შეცდომები", en: "Mistakes"}
+  description: {ka: "უარყოფილი ზედნადებები, სადაც ფასი შეთანხმებულს არ ემთხვევა. აქედან შეცდომა იგზავნება მომწოდებელთან WhatsApp-ით და ინიშნება, როგორც მოგვარებული.", en: "Rejected waybills whose prices don't match the agreed ones. From here the mistake is sent to the supplier on WhatsApp and marked as resolved."}
+  questions: ["მომწოდებელმა ფასი აგვიწია, სად ვნახო?", "უარყოფილი ზედნადებები სად არის?", "where are rejected waybills?", "a supplier charged too much", "mark a mistake as resolved"]
+- id: pricecheck.debts
+  page: /pricecheck
+  hash: debts
+  kind: tab
+  title: {ka: "PriceCheck: ვალები (ცარიელი)", en: "PriceCheck: Debts (empty)"}
+  description: {ka: "ცარიელი განყოფილება: „მალე დაემატება“. ნამდვილი ვალები დეშბორდის ჩანართშია „ვალები“.", en: "An empty section: coming soon. The real debts are in the Dashboard, in the Debts tab."}
+  questions: ["PriceCheck-ში ვალები რატომ არის ცარიელი?", "PriceCheck-ის ვალების ჩანართი", "why is the debts tab empty in PriceCheck?"]
+- id: pricecheck.history
+  page: /pricecheck
+  hash: history
+  kind: tab
+  title: {ka: "ისტორია", en: "History"}
+  description: {ka: "შემოწმებული ზედნადებები და მიღებული შეკვეთები: ვინ დაამტკიცა, როდის, რა ფასებით. დადასტურებული ზედნადები აქედან იგზავნება ბუღალტერთან WhatsApp-ით.", en: "Checked waybills and received orders: who approved, when and at what prices. An approved waybill is sent to the accountant on WhatsApp from here."}
+  questions: ["ძველი ზედნადები სად მოვძებნო?", "ზედნადები ვინ დაამტკიცა?", "ზედნადები ბუღალტერს როგორ გავუგზავნო?", "find an old waybill", "who approved a waybill?"]
+- id: pricecheck.settings
+  page: /pricecheck
+  hash: products
+  view: settings
+  kind: view
+  title: {ka: "პარამეტრები", en: "Settings"}
+  description: {ka: "ფანჯარა PriceCheck-ში (ბორბალი ზედა მარჯვენა კუთხეში): ანგარიში, ბუღალტრის ნომერი, ენა, სისტემის მდგომარეობა, Telegram ბოტის ბრძანებები, გამოსვლა.", en: "The window in PriceCheck (the gear at the top right): account, accountant's number, language, system status, Telegram bot commands, log out."}
+  questions: ["პარამეტრები სად არის?", "ენა სად შევცვალო?", "ბოტის ბრძანებები სად წერია?", "where are the settings?", "is rs.ge connected?", "how do I log out?"]
+- id: pricecheck.settings.password
+  page: /pricecheck
+  hash: products
+  view: settings
+  target: yes
+  kind: button
+  effect: opens_form
+  title: {ka: "პაროლის შეცვლა", en: "Change password"}
+  description: {ka: "პარამეტრებში: თქვენი საკუთარი პაროლის შეცვლა. საჭიროა ამჟამინდელი პაროლი და მინიმუმ 12 სიმბოლო.", en: "In Settings: change your own password. It needs the current one and at least 12 characters."}
+  questions: ["პაროლი სად შევცვალო?", "ახალი პაროლი მინდა", "how do I change my password?"]
+- id: pricecheck.settings.accountant
+  page: /pricecheck
+  hash: products
+  view: settings
+  target: yes
+  kind: button
+  effect: changes_data
+  title: {ka: "ბუღალტრის WhatsApp ნომერი", en: "Accountant's WhatsApp number"}
+  description: {ka: "პარამეტრებში: ნომერი, რომელზეც დადასტურებული ზედნადებები იგზავნება ისტორიიდან.", en: "In Settings: the number approved waybills are sent to from History."}
+  questions: ["ბუღალტრის ნომერი სად იცვლება?", "ბუღალტერი შეიცვალა, ტელეფონი სად ჩავწერო?", "change the accountant's phone number"]
+- id: pricecheck.settings.users
+  page: /pricecheck
+  hash: products
+  view: settings
+  target: yes
+  kind: button
+  effect: opens_form
+  roles: [ceo]
+  title: {ka: "მომხმარებლები", en: "Users"}
+  description: {ka: "პარამეტრებში, მხოლოდ დირექტორისთვის: მენეჯერის დამატება, გამორთვა და ახალი პაროლის მიცემა.", en: "In Settings, only for the CEO: add the manager, switch them off, or give a new password."}
+  questions: ["მენეჯერი როგორ დავამატო?", "მენეჯერის შესვლა სად გავთიშო?", "მენეჯერს პაროლი დაავიწყდა", "how do I add the manager's login?", "reset the manager's password"]

@@ -365,8 +365,13 @@ async def set_alarm_state(env: Env, product_id: str, token: str, state: str) -> 
 
 async def add_check_task(env: Env, title: str, by: str) -> str:
     """A disapproved alarm becomes a Dashboard task labelled "needs to check"."""
+    return await add_task(env, title, by, label="check")
+
+
+async def add_task(env: Env, title: str, by: str, assignee: str = "", due: str = "", label: str = "") -> str:
+    """One more overall task. `botAt` keeps it when a page with an older list saves (keep_bot_tasks)."""
     tid = "st" + secrets.token_hex(4)
-    task = {"id": tid, "title": title, "assignee": "", "due": "", "done": False, "createdAt": local_date(env), "label": "check", "by": by, "note": "",
+    task = {"id": tid, "title": title, "assignee": assignee, "due": due, "done": False, "createdAt": local_date(env), "label": label, "by": by, "note": "",
             "botAt": now_iso()}
 
     def change(d):

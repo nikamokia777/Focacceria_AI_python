@@ -184,7 +184,7 @@ function build() {
   root = document.createElement("div"); root.className = "tks"; root.hidden = true;
   root.innerHTML = `
     <div class="tks-back"></div>
-    <button type="button" class="tks-handle" aria-controls="tksPanel">
+    <button type="button" class="tks-handle" data-assist="tasks.side" aria-controls="tksPanel">
       <svg class="tks-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 4.5 1.3 1.3L5.8 3M2 12.5l1.3 1.3 2.5-2.8M9 5h7M9 13h7"/></svg>
       <span class="tks-n" hidden></span>
@@ -242,6 +242,7 @@ function build() {
     const row = q(".tks-list .new"); if (row) row.scrollIntoView({ block: "nearest" });
   });
   wide.addEventListener("change", layout);
+  addEventListener("side-open", e => { if (e.detail !== "tasks" && open) setOpen(false); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 }
 
@@ -272,7 +273,7 @@ function setOpen(v) {
   open = v; remember(v);
   if (!v) { justDone.clear(); newId = ""; }
   layout(); draw();
-  if (v) refresh();
+  if (v) { refresh(); dispatchEvent(new CustomEvent("side-open", { detail: "tasks" })); } // one side panel at a time
 }
 
 function rows(list, kind) {

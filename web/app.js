@@ -1426,7 +1426,7 @@ function UsersSection({ t }) {
     e.preventDefault();
     if (form.id) send("/api/users/" + form.id, { password: form.password });else send("/api/users", { name: form.name, password: form.password });
   };
-  return React.createElement(React.Fragment, null, React.createElement("div", { className: "section-title" }, t.users),
+  return React.createElement(React.Fragment, null, React.createElement("div", { className: "section-title", "data-assist": "pricecheck.settings.users" }, t.users),
     React.createElement("div", { className: "small muted hint" }, t.usersHint),
     managers.map(u => React.createElement("div", { key: u.id, className: "user-row" },
       React.createElement("div", { className: "grow" }, React.createElement("div", null, u.name), React.createElement("div", { className: "small muted" }, t.roles[u.role], !u.active ? " · " + t.isOff : u.mustChange ? " · " + t.mustChange : "")),
@@ -1446,7 +1446,7 @@ function AccountSection({ t, user }) {
   const cancel = Object.assign(() => setOpen(false), { label: t.cancel });
   return React.createElement(React.Fragment, null, React.createElement("div", { className: "section-title" }, t.account),
     React.createElement("div", { className: "user-row" }, React.createElement("div", { className: "grow" }, React.createElement("div", null, user.name), user.name !== t.roles[user.role] && React.createElement("div", { className: "small muted" }, t.roles[user.role])),
-      !open && React.createElement("button", { className: "btn-outline", onClick: () => { setSaved(false); setOpen(true); } }, t.pwChange)),
+      !open && React.createElement("button", { className: "btn-outline", "data-assist": "pricecheck.settings.password", onClick: () => { setSaved(false); setOpen(true); } }, t.pwChange)),
     saved && React.createElement("div", { className: "ok-text" }, t.saved),
     open && React.createElement(ChangePassword, { t, role: user.role, onDone: () => { setOpen(false); setSaved(true); }, onCancel: cancel }),
     user.role === "ceo" && React.createElement(UsersSection, { t }));
@@ -1644,9 +1644,11 @@ function ProductsTab({
     value: "bazaar"
   }, t.typeBazaar)), React.createElement("button", {
     className: "btn-dark",
+    "data-assist": "pricecheck.products.add",
     onClick: () => onAdd("distributor")
   }, t.add), React.createElement("button", {
     className: "btn-outline",
+    "data-assist": "pricecheck.products.csv",
     onClick: () => productCsv(rows, "products.csv")
   }, t.csv)), React.createElement(ProductTable, {
     t: t,
@@ -1727,6 +1729,7 @@ function BazaarTab({
     onChange: e => setQ(e.target.value)
   }), React.createElement("button", {
     className: "btn-dark",
+    "data-assist": "pricecheck.bazaar.add",
     onClick: () => onAdd("bazaar")
   }, t.add), React.createElement("button", {
     className: "btn-outline",
@@ -1920,7 +1923,8 @@ function OrdersTab({
   }), !list.length && React.createElement(Empty, null, products.length ? t.noProducts : t.noProductsYet))), React.createElement("div", {
     className: "card order-panel"
   }, React.createElement("div", {
-    className: "order-panel-head"
+    className: "order-panel-head",
+    "data-assist": "pricecheck.orders.send"
   }, React.createElement("div", {
     className: "strong big"
   }, t.order), order.items.length > 0 && React.createElement("button", {
@@ -2752,6 +2756,7 @@ function ReportTab({
     value: "cost:1"
   }, r.sorts.costLeast)), React.createElement("button", {
     className: "btn-outline",
+    "data-assist": "pricecheck.report.csv",
     onClick: exportCsv
   }, t.csv), React.createElement("button", {
     className: "btn-outline",
@@ -4078,6 +4083,16 @@ function CooksView({
     className: "muted small table-foot"
   }, s.cooksNote)));
 }
+// the inner view of Storage the assistant wants open: compare, syrve, my (stock), buys, cooks
+let storageAt = "";
+const STORAGE_PARTS = ["buys", "cooks"];
+function useStorageAt(take) {
+  useEffect(() => {
+    take();
+    addEventListener("storage-view", take);
+    return () => removeEventListener("storage-view", take);
+  }, []);
+}
 function MyTab({
   t,
   guard,
@@ -4095,6 +4110,11 @@ function MyTab({
   const [sub, setSub] = useState("");
   const [xlBusy, setXlBusy] = useState(false);
   const [part, setPart] = useState("stock");
+  useStorageAt(() => {
+    if (storageAt !== "my" && !STORAGE_PARTS.includes(storageAt)) return;
+    setPart(storageAt === "my" ? "stock" : storageAt);
+    storageAt = "";
+  });
   const loadOv = useCallback(async () => {
     try {
       setOv(await guard(() => api("/api/stock/my")));
@@ -4249,12 +4269,15 @@ function MyTab({
   }, s.onlyNot)), React.createElement("button", {
     className: "btn-outline",
     disabled: xlBusy,
+    "data-assist": "pricecheck.storage.excel",
     onClick: xl
   }, "⬇ ", s.export), React.createElement("button", {
     className: "btn-dark",
+    "data-assist": "pricecheck.storage.stocktake",
     onClick: () => setImporting(true)
   }, "⬆ ", s.import), React.createElement("button", {
     className: "btn-outline" + (sub === "history" ? " on" : ""),
+    "data-assist": "pricecheck.storage.history",
     onClick: () => setSub(sub === "history" ? "" : "history")
   }, s.history)), sub === "history" && ov && React.createElement("div", {
     className: "my-hist-wrap"
@@ -4427,6 +4450,12 @@ function StorageTab({
     setFilter("");
     if (v !== "syrve") setDay("");
   };
+  useStorageAt(() => {
+    if (!storageAt) return;
+    const mine = storageAt === "my" || STORAGE_PARTS.includes(storageAt);
+    pickView(mine ? "my" : storageAt);
+    if (!mine) storageAt = ""; // MyTab takes the rest
+  });
   const switcher = React.createElement("div", {
     className: "segmented view-switch"
   }, ["compare", "syrve", "my"].map(v => React.createElement("button", {
@@ -4937,6 +4966,7 @@ function SettingsModal({
     className: "input grow",
     type: "tel",
     placeholder: "5XX XX XX XX",
+    "data-assist": "pricecheck.settings.accountant",
     value: phone,
     onChange: e => {
       setPhone(e.target.value);
@@ -5119,6 +5149,17 @@ function App() {
     window.scrollTo(0, 0);
     if (id === "orders" || id === "mistakes" || id === "history") refresh();
   };
+  useEffect(() => {
+    // for the assistant (assistant.js): it may open the Settings window, never a button that saves or sends
+    window.AppPage = {
+      openView(tab, v) {
+        if (v === "settings") setShowSettings(true);
+        else if (tab === "storage") { storageAt = v; dispatchEvent(new Event("storage-view")); }
+        else return false;
+        return true;
+      },
+    };
+  }, []);
   const takeProducts = r => {
     productsVersion.current = r.version;
     setProducts(r.items || []);

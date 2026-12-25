@@ -24,6 +24,8 @@ class KvEntry(Base):
     value: Mapped[bytes] = mapped_column(LargeBinary)
     meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # e.g. an uploaded file's { name, size, at }
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    # when it was last written: the assistant's saved answers are only used while the data under them is unchanged
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), server_default=func.now())
 
 
 class User(Base):

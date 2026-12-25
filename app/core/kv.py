@@ -6,13 +6,14 @@ database itself allows only one writer at a time, and an in-process lock does th
 """
 
 import asyncio
+import hashlib
 import inspect
 import json
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -111,6 +112,18 @@ class KV:
             rows = (await s.execute(select(KvEntry).where(KvEntry.key.in_(keys)))).scalars().all()
             return {r.key: _decode(r.value, kind) for r in rows if _alive(r)}
 
+    async def stamp(self, keys: list[str]) -> str:
+        """A short text that changes when any of these keys is written, deleted or runs out. "orders:*" means every key that starts so."""
+        exact = sorted({k for k in keys if not k.endswith("*")})
+        starts = sorted({k[:-1] for k in keys if k.endswith("*")})
+        if not exact and not starts:
+            return ""
+        where = [KvEntry.key.in_(exact), *(KvEntry.key.startswith(p, autoescape=True) for p in starts)]
+        alive = or_(KvEntry.expires_at.is_(None), KvEntry.expires_at > _now())
+        async with self.db.sessions() as s:
+            rows = (await s.execute(select(KvEntry.key, KvEntry.updated_at).where(or_(*where), alive).order_by(KvEntry.key))).all()
+        return hashlib.sha256("|".join(f"{k}={at.replace(tzinfo=None).isoformat()}" for k, at in rows).encode()).hexdigest()[:32]
+
     async def delete_expired(self) -> int:
         async with self.db.sessions() as s, s.begin():
             res = await s.execute(delete(KvEntry).where(KvEntry.expires_at.is_not(None), KvEntry.expires_at < _now()))
@@ -176,6 +189,7 @@ class KV:
             "value": _encode(value),
             "meta": meta,
             "expires_at": _now() + timedelta(seconds=ttl) if ttl else None,
+            "updated_at": _now(),
         }
         ins = pg_insert(KvEntry) if self.db.is_postgres else sqlite_insert(KvEntry)
         stmt = ins.values(**values).on_conflict_do_update(

@@ -3,6 +3,7 @@ the settings, the storage and one shared HTTP client for the outside services.
 """
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 
@@ -19,6 +20,8 @@ class Env:
     http: httpx.AsyncClient
     # where background work started from a request is kept until it ends (like ctx.waitUntil)
     background: set = field(default_factory=set)
+    # the assistant's models, graph and memory (app/ai/runtime.py); None while it is switched off
+    ai: Any = None
 
     @property
     def s(self) -> Settings:

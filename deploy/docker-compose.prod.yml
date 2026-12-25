@@ -11,7 +11,8 @@ x-logs: &logs
 
 services:
   db:
-    image: postgres:18
+    # PostgreSQL 18 with vector search, on the same Debian (13, trixie) as postgres:18: another Debian could break the text indexes
+    image: pgvector/pgvector:1.0.0-pg18-trixie
     restart: unless-stopped
     environment:
       POSTGRES_USER: focacceria
@@ -59,7 +60,7 @@ services:
 
   # a copy of the database every night at 03:00 Tbilisi time (23:00 UTC), the last 14 kept in /opt/focacceria/backups
   backup:
-    image: postgres:18
+    image: pgvector/pgvector:1.0.0-pg18-trixie  # the same as db, so nothing more to download
     restart: unless-stopped
     environment:
       PGHOST: db

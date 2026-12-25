@@ -1,0 +1,8 @@
+# What the models cost, in US dollars for a million tokens. Checked on the providers' price pages on 2026-12-25.
+# Only used to show the cost and to keep the daily limit; the real bill is the provider's.
+checked: 2026-12-25
+models:
+  claude-haiku-5-5: {input: 0.10, cached: 0.01, cache_write: 0.125, output: 0.50, over_100k: 5}  # prompts over 100,000 tokens cost 5 times more
+  gemini-4-hydrogen: {input: 1.50, cached: 0.075, output: 7.50}
+  gemini-3.5-flash-lite: {input: 0.30, cached: 0.03, output: 2.50}
+  gemini-embedding-2: {input: 0.20, cached: 0.20, output: 0}

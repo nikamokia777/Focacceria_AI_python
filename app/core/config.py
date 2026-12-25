@@ -34,6 +34,12 @@ class Settings(BaseSettings):
 
     # ── outside services ─────────────────────────────────────────────────────
     GEMINI_API_KEY: str = ""
+    ANTHROPIC_API_KEY: str = ""
+    AI_ENABLED: bool = False  # the management assistant: false = no icon, no routes, nothing else changes
+    AI_MODEL_FAST: str = "claude-haiku-5-5"  # chooses who answers, and writes simple answers
+    AI_MODEL_SMART: str = "gemini-4-hydrogen"  # money, taxes, law, prices
+    AI_MODEL_EMBED: str = "gemini-embedding-2"  # turns texts into vectors for the search by meaning
+    AI_DAILY_BUDGET_USD: float = 5  # at 80% the CEO sees a note, at 100% the models stop until tomorrow
     AI_MODEL_PHOTO: str = "gemini-3.5-flash-lite"  # reads the waybill number from a photo
     RSGE_SERVICE_USER: str = ""
     RSGE_SERVICE_PASSWORD: str = ""

@@ -11,6 +11,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
+COPY knowledge ./knowledge
 RUN uv sync --frozen --no-dev
 
 RUN useradd --system --uid 1000 --no-create-home app && chown -R app /app
