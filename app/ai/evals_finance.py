@@ -69,7 +69,7 @@ async def main(only: list[int], quiet: bool) -> bool:
     real = get_settings()
     folder = Path(tempfile.mkdtemp())
     s = Settings(_env_file=None, DATABASE_URL=f"sqlite+aiosqlite:///{folder / 'sample.db'}", RUN_JOBS=False, AI_ENABLED=True, AI_DAILY_BUDGET_USD=2, PUBLIC_URL="https://sample.test",
-                 **evals_sample.SETTINGS, **{k: getattr(real, k) for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "AI_MODEL_FAST", "AI_MODEL_SMART")})
+                 **evals_sample.settings(), **{k: getattr(real, k) for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "AI_MODEL_FAST", "AI_MODEL_SMART")})
     db = Database(s.DATABASE_URL)
     await db.create_tables()
     async with db.engine.begin() as c:

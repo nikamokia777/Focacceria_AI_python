@@ -1,14 +1,14 @@
 """A made-up restaurant for tests and for trying the specialists with real models: no real name, account or amount.
 fill() writes it into an EMPTY database, in the form the services keep it, as if Syrve and the banks had just been read."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from app.core.clock import today
 from app.core.env import Env
 from app.core.js import ms
 from app.services import menu
 
-SETTINGS = {"BOG_CLIENT_ID": "sample", "BOG_CLIENT_SECRET": "sample"}
+DAY = datetime(2026, 12, 25, 12, tzinfo=UTC)
 OUR = "GE11BG0000000000000001"
 # ingredient: unit, price of one unit
 GOODS = {"flour": ("ფქვილი", "კგ", 2.4), "burrata": ("ბურატა", "ცალი", 7.8), "prosciutto": ("პროშუტო", "კგ", 78), "truffle": ("ტრიუფელის პასტა", "კგ", 165), "tomato": ("პომიდორი", "კგ", 6),
@@ -29,6 +29,11 @@ DOUGH = {"flour": 0.62, "oil": 0.03}
 
 def _unit(pid: str) -> float:
     return GOODS[pid][2] if pid in GOODS else sum(GOODS[k][2] * q for k, q in DOUGH.items())
+
+
+def settings() -> dict:
+    """For this restaurant it is always 25 December 2026, about noon: the numbers, and so the right answers, never change."""
+    return {"BOG_CLIENT_ID": "sample", "BOG_CLIENT_SECRET": "sample", "TZ_OFFSET": str((DAY - datetime.now(UTC)).total_seconds() / 3600)}
 
 
 async def fill(env: Env) -> None:

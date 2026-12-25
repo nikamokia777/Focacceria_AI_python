@@ -29,7 +29,7 @@ def finance(q=Q, **over):
 
 @pytest.fixture
 async def shop(small):
-    for k, v in evals_sample.SETTINGS.items():
+    for k, v in evals_sample.settings().items():
         setattr(small.settings, k, v)
     await evals_sample.fill(small)
     return small

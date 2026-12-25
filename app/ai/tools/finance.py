@@ -375,6 +375,6 @@ TOOLS = [
          ("ვკრებ ხარჯებს…", "Adding up expenses…"), depends=BANK),
     Tool("left_to_pay", "What is still to be paid now: suppliers, fixed costs of this month, variable costs.", NoArgs, left_to_pay, "main",
          ("ვნახულობ გადასახდელებს…", "Checking what is left to pay…"), depends=TYPED + BANK + ("dash:rsge:waybills",)),
-    Tool("month_forecast", "An estimate of this month's income and profit at its end, and the average income of each weekday.", NoArgs, month_forecast, "dashboard.monthly",
+    Tool("month_forecast", "How this month will end: its expected income and profit, beside the profit so far. For every question about the end of the month or the future. Also the average income of each weekday.", NoArgs, month_forecast, "dashboard.monthly",
          ("ვითვლი პროგნოზს…", "Working out the forecast…"), depends=TYPED + BANK),
 ]
