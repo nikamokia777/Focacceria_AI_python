@@ -141,7 +141,15 @@ async def fill(env: Env) -> None:
     week = [1180, 1050, 1120, 1240, 1690, 1930, 1610]
     days = [{"day": ago(n), "sum": week[(day - timedelta(days=n)).weekday()], "net": week[(day - timedelta(days=n)).weekday()]} for n in range(56, 0, -1)]
     await put(f"dash:cache:assist-days1:{ago(56)}:{ago(1)}", {"byDay": days}, True)
-    await put(f"dash:cache:live4:{to}:{to}", {"total": 640.5, "orders": 31}, True)
+    def sold(days, orders):
+        total = round(sum(d["net"] for d in days), 2)
+        return {"total": total, "orders": orders, "income": round(total + 20, 2), "byDay": [{**d, "orders": round(d["net"] / 40)} for d in days] if len(days) > 1 else [],
+                "byPayType": [{"name": n, "sum": round(total * x, 2)} for n, x in (("ბარათი", 0.5), ("ნაღდი", 0.28), ("Wolt", 0.14), ("Glovo", 0.08))] + [{"name": "მარკეტინგი", "sum": 20, "kind": "marketing"}]}
+
+    now_ = {"day": to, "sum": 640.5, "net": 640.5}
+    for n, part_ in ((0, [now_]), (1, days[-1:]), (day.day - 1, [*days[-(day.day - 1):], now_])):  # today, yesterday, this month
+        end = ago(1) if n == 1 else to
+        await put(f"dash:cache:live4:{ago(n)}:{end}", sold(part_, 31 if n == 0 else round(sum(d["net"] for d in part_) / 40)), True)
     first = date.fromisoformat(month(2) + "-01")
     docs, kept = [], {}
     for app, rate in (("wolt", 0.29), ("glovo", 0.32)):

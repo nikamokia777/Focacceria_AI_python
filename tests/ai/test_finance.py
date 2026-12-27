@@ -138,9 +138,10 @@ ARGS = {"money_spent": {"from_day": "2026-01-01", "to_day": "2026-12-31"}, "dish
 # search_rules needs PostgreSQL: test_accountant.py. The tools the manager may use too: test_purchasing_stock.py
 @pytest.mark.parametrize("name", [n for n, t in tools.by_name().items() if t.role == "ceo" and n != "search_rules"])
 async def test_every_tool_answers_the_ceo_and_refuses_the_manager(shop, name):
-    out, _ = await look(shop, name, MANAGER, **ARGS.get(name, {}))
+    args = {"from_day": today(shop), "to_day": today(shop)} if name == "sales_between" else ARGS.get(name, {})
+    out, _ = await look(shop, name, MANAGER, **args)
     assert out == {"ok": False, "reason": "access denied: this is only for the CEO"}
-    out, _ = await look(shop, name, **ARGS.get(name, {}))
+    out, _ = await look(shop, name, **args)
     if name.startswith("propose_"):
         assert not out["ok"]
         return
@@ -302,3 +303,47 @@ def test_agents_file_is_right_and_the_tools_fit_a_models_form():
     for t in tools.by_name().values():
         s = tools.schema(t)["function"]
         assert len(s["description"]) > 30 and "anyOf" not in json.dumps(s)
+
+
+# ── the answer itself, never only the place where it stands ──────────────────
+COST = "აპების ხარჯი აბა რა არის ?"
+
+
+@pytest.mark.parametrize("intent", ["how_to", "navigate", "data"])
+async def test_a_value_question_the_router_gave_to_nobody_still_gets_the_value(people, script, intent):
+    """27 Dec 2026, on the live site: „ნაბიჯები გზამკვლევში არ წერია. ყველაზე ახლო ადგილია …" instead of the amount."""
+    said = "ამ თვეში აპების ხარჯი არის **2226.11 ₾** [1]."
+    script.answers = [route("dashboard.menu.commission", intent=intent, navigate_now=False, standalone_question="აპების ხარჯი რა არის?"), [("month_profit", {})], said]
+    r = await ask(people[0], COST)
+    assert r["text"] == said and r["now"] is not True and len(script.calls) == 3
+
+
+async def test_the_bare_name_of_a_page_with_a_question_mark_is_answered_too(people, script):
+    said = "მომწოდებლების ვალია **4911.05 ₾** [1]."
+    script.answers = [finance("ვალები?"), [("supplier_debts", {})], said]
+    assert (await ask(people[0], "ვალები?"))["text"] == said
+    r = await ask(people[0], "ვალები")  # without it: go to the page, as before
+    assert r["now"] is True and r["ids"] == ["dashboard.debts"] and len(script.calls) == 3
+    r = await ask(people[1], "ვალები?")  # the manager gets no amount from the assistant, the page opens as before
+    assert r["now"] is True and "4911" not in r["text"] and len(script.calls) == 3
+
+
+async def test_until_they_are_built_finance_answers_for_sales_and_the_apps_but_not_to_the_manager(people, script, shop):
+    said = "დღეს გაყიდვებია **640.5 ₾**, 31 შეკვეთა [1]."
+    to = today(shop)
+    q = "დღეს რამდენი გავყიდეთ?"
+    sales = route("dashboard.live", standalone_question=q, intent="data", agents=["sales"], navigate_now=False)
+    script.answers = [sales, [("sales_between", {"from_day": to, "to_day": to})], said, sales]
+    assert (await ask(people[0], q))["text"] == said
+    r = await ask(people[1], q)
+    assert "640" not in r["text"] and r["ids"] == ["dashboard.live"] and len(script.calls) == 4
+
+
+async def test_the_sales_are_the_live_pages(shop):
+    d = today(shop)
+    out, _ = await look(shop, "sales_between", from_day=d, to_day="2099-01-01")
+    assert out["ok"] and out["data"]["sales"] == 640.5 and out["data"]["orders"] == 31 and out["period"]["to"] == d and any("not finished" in w for w in out["warnings"])
+    assert {p["name"] for p in out["data"]["by_payment_type"]} == {"ბარათი", "ნაღდი", "Wolt", "Glovo"}  # marketing is not a sale
+    for bad in ({"from_day": "2099-01-01", "to_day": "2099-01-02"}, {"from_day": "2025-01-01", "to_day": d}):
+        out, _ = await look(shop, "sales_between", **bad)
+        assert not out["ok"] and out["reason"]

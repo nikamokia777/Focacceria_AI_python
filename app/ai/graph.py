@@ -30,7 +30,11 @@ from app.ai.rag import search
 from app.core.env import Env
 
 PROMPTS = Path(__file__).parent / "prompts"
-STANDS_IN = {"lawyer": "accountant"}  # until the Lawyer is built: the Labour Code is among the Accountant's laws
+# until they are built: the Labour Code is among the Accountant's laws; Finance knows the sales and what the delivery apps cost
+STANDS_IN = {"lawyer": "accountant", "sales": "finance", "delivery": "finance"}
+# whose numbers a page shows: used when the router took a question about them for "how do I …"
+OWNERS = {"dashboard.employees": "staff_tasks", "dashboard.tasks": "staff_tasks", "dashboard.ratings": "marketing", "dashboard.documents": "accountant", "dashboard": "finance", "main": "finance",
+          "pricecheck.storage": "stock_kitchen", "pricecheck.semi": "stock_kitchen", "pricecheck.report": "stock_kitchen", "pricecheck.debts": "finance", "pricecheck.settings": "", "pricecheck": "purchasing"}
 KEEP = 6  # messages of the talk that are remembered
 CANDIDATES = 12
 Agent = Literal["finance", "accountant", "lawyer", "purchasing", "stock_kitchen", "delivery", "staff_tasks", "sales", "marketing"]
@@ -152,6 +156,16 @@ def say(what: str, lang: str) -> dict:
     return {"text": SAY[lang][what], "places": [], "now": False, "sources": []}
 
 
+def owner(nav_id: str | None) -> str:
+    return next((a for p, a in OWNERS.items() if nav_id and (nav_id == p or nav_id.startswith(p + "."))), "")
+
+
+def can_tell(role: str, nav_id: str | None) -> str:
+    """Who can answer this person about the numbers of a page; "" = nobody, then the page itself is the best answer."""
+    a = owner(nav_id)
+    return a if a in specialist.built() and may_ask(role, a) else ""
+
+
 def specialists_for(r: Route, role: str) -> list[specialist.Agent]:
     """The specialists the router chose that are built and may answer this person."""
     if r.intent in ("navigate", "how_to", "small_talk"):
@@ -185,10 +199,10 @@ def answer_for(r: Route, state: State) -> dict:
 # ── the steps ────────────────────────────────────────────────────────────────
 def build(env: Env, models: Models, checkpointer=None):
     def key(state: State, question: str, talk: list | None = None) -> str:
-        return cache.key(env, role=state["role"], lang=state["lang"], question=question, talk=talk)
+        return cache.key(env, role=state["role"], lang=state["lang"], question=question, talk=talk, kind="fact" if nav.asks_fact(question) else "answer")  # „ვალები" opens the page, „ვალები?" is answered
 
     def same(state: State) -> str:
-        return cache.digest(nav.normal(state["question"]), state["lang"], state["role"], state["today"], cache.version())
+        return cache.digest(nav.normal(state["question"]), nav.asks_fact(state["question"]), state["lang"], state["role"], state["today"], cache.version())
 
     async def recall(state: State) -> dict:
         history = state.get("history") or []
@@ -203,6 +217,8 @@ def build(env: Env, models: Models, checkpointer=None):
     async def find(state: State) -> dict:
         q, role, lang = state["question"], state["role"], state["lang"]
         p = nav.direct(q, role)
+        if p and nav.asks_fact(q) and can_tell(role, p.id):
+            p = None  # „ვალები?" wants the amount
         at_once = {"answer": {**show([p], lang, now=True), "complete": True}, "standalone": q, "keep": True} if p else {}
         if p and not nav.asks_how(q):
             return at_once
@@ -235,6 +251,10 @@ def build(env: Env, models: Models, checkpointer=None):
         if reply.refused:
             return {"answer": {**say("refused", lang), "complete": False}}
         r: Route = reply.data
+        if (r.intent in ("how_to", "navigate") or r.intent == "data" and not r.agents) and nav.asks_fact(state["question"]) and nav.asks_fact(r.standalone_question):
+            able = [a for a in r.agents if may_ask(state["role"], a) and STANDS_IN.get(a, a) in specialist.built()] or [a for a in [can_tell(state["role"], r.nav_id)] if a]
+            if able:  # „აპების ხარჯი რა არის?" wants the amount, not the steps or the page
+                r.agents, r.intent, r.navigate_now = able, "data", False
         standalone = r.standalone_question.strip()[:2000] or state["question"]
         if state.get("history") and (saved := await cache.get(env, key(state, standalone))):
             return {"answer": saved, "standalone": standalone, "cached": True, "keep": True}

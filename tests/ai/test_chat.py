@@ -55,7 +55,7 @@ async def test_every_example_question_twice_only_the_first_may_call_a_model(peop
     ceo = people[0]
     ai.kv.update = _no_limit(ai.kv.update)
     for p in list(nav.places().values())[::4]:
-        q = p.questions[0]
+        q = next((q for q in p.questions if not nav.asks_fact(q)), f"სად არის {p.title.ka}?")  # „რა გვაქვს საწყობში?" is answered by a specialist: test_finance.py
         script.answers = [route(p.id, standalone_question=q)]
         assert (await ask(ceo, q))["ids"] == [p.id], q
         script.answers = []

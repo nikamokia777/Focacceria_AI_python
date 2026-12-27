@@ -318,6 +318,36 @@ async def left_to_pay(env: Env, a: NoArgs, user) -> Result:
                                              ("ფიქსირებული ხარჯები", "Fixed costs", money(f["unpaid"])), ("ცვალებადი ხარჯები", "Variable costs", money(v["unpaid"]))])
 
 
+# ── sales of some days ───────────────────────────────────────────────────────
+class DaysArgs(Args):
+    from_day: str = Field(pattern=DAY, description="YYYY-MM-DD")
+    to_day: str = Field(pattern=DAY, description="YYYY-MM-DD, included; the same as from_day for one day")
+
+
+async def sales_between(env: Env, a: DaysArgs, user) -> Result:
+    """The same reading as Dashboard → „შემოსავალი ახლა", kept in the same place."""
+    day = today(env)
+    frm, to = a.from_day, min(a.to_day, day)
+    if frm > to:
+        raise NotFound("these days have not come yet, or from_day is after to_day")
+    if (date.fromisoformat(to) - date.fromisoformat(frm)).days > 92:
+        raise NotFound("at most 93 days at once; for whole months use profit_by_month")
+    r = await cached(env, f"live4:{frm}:{to}", 60 if to == day else 3600, False, lambda: syrve_live(env, frm, to))
+    pays = [p for p in r.get("byPayType") or [] if not p.get("kind") and p["sum"]]
+    days = [{"day": x["day"], "sales": gel(x.get("net", x["sum"])), **({"orders": x["orders"]} if "orders" in x else {})} for x in r.get("byDay") or []]
+    data = {"sales": gel(r["total"]), "orders": r["orders"], "average_order": gel(r["total"] / r["orders"]) if r["orders"] else None,
+            "by_payment_type": [{"name": p["name"], "sales": gel(p["sum"]), "percent": percent(p["sum"], r["total"])} for p in sorted(pays, key=lambda p: -p["sum"])[:15]],
+            "by_day": days[-31:], "days_shown": min(31, len(days)), "days_with_sales": sum(1 for x in days if x["sales"] > 0)}
+    if "income" in r:
+        data["income_with_marketing_and_write_offs_as_on_the_page"] = gel(r["income"])
+    if len(days) > 1:
+        data |= {"best_day": max(days, key=lambda x: x["sales"]), "worst_day_with_sales": min((x for x in days if x["sales"] > 0), key=lambda x: x["sales"], default=None)}
+    warn = ["Wolt, Glovo and Bolt are payment types here: their sales before the apps' costs."]
+    if to == day:
+        warn.append("Today is not finished: its sales are so far.")
+    return Result(data, (frm, to), warnings=warn, facts=[("გაყიდვები", "Sales", money(r["total"])), ("შეკვეთები", "Orders", str(r["orders"])), *((p["name"], p["name"], money(p["sum"])) for p in pays[:10])])
+
+
 # ── forecast ─────────────────────────────────────────────────────────────────
 WEEKS = 8
 
@@ -375,6 +405,8 @@ TOOLS = [
          ("ვკრებ ხარჯებს…", "Adding up expenses…"), depends=BANK),
     Tool("left_to_pay", "What is still to be paid now: suppliers, fixed costs of this month, variable costs.", NoArgs, left_to_pay, "main",
          ("ვნახულობ გადასახდელებს…", "Checking what is left to pay…"), depends=TYPED + BANK + ("dash:rsge:waybills",)),
+    Tool("sales_between", "Sales between two days, today included: total, number of orders, average order, by payment type (cash, card, Wolt, Glovo, Bolt) and by day, best and worst day.", DaysArgs, sales_between, "dashboard.live",
+         ("ვნახულობ გაყიდვებს…", "Reading the sales…")),
     Tool("month_forecast", "How this month will end: its expected income and profit, beside the profit so far. For every question about the end of the month or the future. Also the average income of each weekday.", NoArgs, month_forecast, "dashboard.monthly",
          ("ვითვლი პროგნოზს…", "Working out the forecast…"), depends=TYPED + BANK),
 ]

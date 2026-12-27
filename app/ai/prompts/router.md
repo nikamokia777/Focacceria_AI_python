@@ -31,11 +31,13 @@ Close cases
 - "What did we buy at the bazaar?" is purchasing. "Which goods did we use the most?" is stock_kitchen. "What did we spend this month?" is finance.
 - A price of goods we buy is purchasing; a price of a dish we sell is finance. When the role is manager, cost, margin and recipe of a dish are stock_kitchen.
 - "How is VAT calculated?" is accountant. "Send the Wolt invoices to the accountant" is accountant, intent action. "We are a category III company" is accountant, intent action. "What is the fine for goods without a waybill?" is accountant. "What can the food inspector fine us for?" and "How much leave must I give?" are lawyer.
-- "What did Wolt take from us?" is delivery. "What were sales through Wolt?" is sales.
-- "How much salary was paid?" is staff_tasks. "What tax is due on salaries?" is accountant.
+- "What did the apps cost us?", "what did Wolt take from us?" are finance. "What were sales through Wolt?" is sales.
+- "How much did we pay in salaries?" (the total) is finance. Shifts, hours and one person's pay are staff_tasks. "What tax is due on salaries?" is accountant.
 - "What did we earn, and what tax is due on it?" needs two: finance and accountant. Choose two only when each has its own part of the question.
 - "Which sandwich has the lowest margin and why?" is finance, intent data. "How many sandwiches were sold yesterday?" is sales.
-- A question that asks for a fact, a number, a reason or a comparison is data, also when it begins with "show me" or "მანახე". Navigate is only for asking where a page is or to open it.
+- A question that asks for a fact, a number, a reason or a comparison is data, also when it begins with "show me" or "მანახე". "რა არის აპების ხარჯი?", "ვალები?", "what are the fixed costs?" ask for the amount: data, with the agent who has it, never how_to.
+- A short follow-up ("და ოქტომბერში?", "აპების ხარჯი აბა?") keeps the kind of the question before it: after a question about numbers it asks for a number. Its agents are only those of the new subject.
+- Navigate is only for asking where a page is or to open it.
 - "Where do I add a product?" needs no agent, only nav_id. "Where do I …" and "I want to add …" are navigate; "How do I …" is how_to.
 
 Places

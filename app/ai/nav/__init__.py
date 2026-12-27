@@ -96,7 +96,25 @@ def _core(text: str) -> str:
 
 
 def asks_how(question: str) -> bool:
-    return bool({"როგორ", "how"} & set(normal(question).split()))
+    return bool({"როგორ", "how"} & set(re.sub(r"\bhow (?:much|many|long|often)\b", "", normal(question)).split()))
+
+
+PLACE = re.compile(r"\b(?:სად\w*|ვნახ\w*|საიდან|გახს\w*|გავხს\w*|გამიხს\w*|გადავიდ\w*|გადადი|გადამიყვანე|შევიდე|ვიპოვ\w*|ჩანართ\w*|გვერდ\w*|ღილაკ\w*|ტაბ\w*|where\w*|open|go to|find|page|tab|button)\b")
+VALUE = re.compile(r"\b(?:რა|რას|რამდენ\w*|რომელ\w*|რატომ|ვინ|ვის|აბა|მაჩვენე\w*|მანახე\w*|მითხარი\w*|show me|tell me|what\w*|which|why|who|how (?:much|many))\b")
+
+
+# to do something in the app, or what a word means: that is for the guide
+TO_DO = re.compile(r"დამატ|დავამატ|ჩაწერ|ჩავწერ|შეცვლ|შევცვ|ატვირთ|ავტვირთ|გადმოწერ|გადმოვწერ|ჩამოტვირთ|ჩამოვტვირთ|ბეჭდ|გაგზავნ|გავგზავნ|წაშლ|წავშალ|მონიშვნ|მოვნიშნ|ნიშნავ|განსხვავ|"
+                   r"\b(?:add|change|upload|download|print|send|delete|create|mean|means|difference)\b")
+
+
+def asks_place(question: str) -> bool:
+    return bool(PLACE.search(normal(question)))
+
+
+def asks_fact(question: str) -> bool:
+    """„ვალები?", „აპების ხარჯი რა არის": an answer is wanted, not the page's address."""
+    return not asks_place(question) and not asks_how(question) and not TO_DO.search(normal(question)) and ("?" in question or bool(VALUE.search(normal(question))))
 
 
 def _grams(text: str) -> Counter:

@@ -6,7 +6,7 @@ finance:
   model: smart
   first: fast
   effort: low
-  tools: [month_profit, profit_by_month, supplier_debts, payments_to_check, money_spent, left_to_pay, month_forecast, menu_margins, dish_cost, propose_debt_match, propose_expense_mark]
+  tools: [month_profit, profit_by_month, sales_between, supplier_debts, payments_to_check, money_spent, left_to_pay, month_forecast, menu_margins, dish_cost, propose_debt_match, propose_expense_mark]
 accountant:
   model: smart
   first: fast

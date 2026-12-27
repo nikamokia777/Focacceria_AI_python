@@ -99,3 +99,11 @@ def test_the_name_of_every_place_goes_there_at_once():
     for p in nav.places().values():
         for name in (p.title.ka, p.title.en, "სად არის " + p.title.ka + "?", "Open " + p.title.en):
             assert nav.direct(name, "ceo") is p, (name, p.id)
+
+
+def test_a_question_about_a_value_is_not_a_question_about_a_place():
+    fact = ("აპების ხარჯი აბა რა არის ?", "ფიქსირებული ხარჯები რა არის?", "ვალები?", "და ოქტომბერში?", "ნაშთები მაჩვენე", "რამდენი გავყიდეთ დღეს", "Debts?", "How much do we owe?", "what are the app costs")
+    place = ("ვალები", "და ხარჯები რომ ვნახო?", "სად ჩანს აპების ხარჯი?", "გახსენი ვალები", "როგორ დავამტკიცო ზედნადები?", "რომელ ჩანართშია ვალები?", "პროდუქტის დამატება?", "რას ნიშნავს საკომისიო?",
+             "how do I add a product?", "Where are the Wolt invoices?", "open debts")
+    assert [q for q in fact if not nav.asks_fact(q)] == [] and [q for q in place if nav.asks_fact(q)] == []
+    assert not nav.asks_how("how much do we owe") and nav.asks_how("how do I see how much we owe")

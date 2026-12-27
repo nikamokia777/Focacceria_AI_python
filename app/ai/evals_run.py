@@ -91,8 +91,14 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
         trace.set([])
         q, want = questions[i]
         async with gate:
+            *before, last_q = q.split(" ⇒ ")  # a talk: the question after the arrow is asked second
+            talk = {}
+            for x in before:
+                r = await graph.ainvoke(fresh(question=x, lang="en" if x.isascii() else "ka", role=role, user_id=1, tab="", today=today(env)))
+                talk = {"history": r["history"], "last": r["last"]}
+            trace.get().clear()
             started, seen = time.monotonic(), []
-            state = fresh(question=q, lang="en" if q.isascii() else "ka", role=role, user_id=1, tab="", today=today(env))
+            state = {**fresh(question=last_q, lang="en" if last_q.isascii() else "ka", role=role, user_id=1, tab="", today=today(env)), **talk}
             async for part in graph.astream(state, stream_mode=["custom", "values"], version="v2"):
                 if part["type"] == "custom":
                     seen.append(part["data"])

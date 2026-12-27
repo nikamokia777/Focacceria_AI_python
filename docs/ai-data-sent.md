@@ -29,6 +29,7 @@ When one company doesn't answer, the other gets the same things instead.
 | `payments_to_check` | unmatched payments: payee's name, date, amount, possible suppliers |
 | `money_spent` | payments between two days: payee's name, date, amount, how it was paid. Salary payments stand under one name, "ხელფასები" |
 | `left_to_pay` | totals of unpaid suppliers, fixed and variable costs |
+| `sales_between` | sales of some days: total, orders, by payment type, by day |
 | `month_forecast` | expected income and profit of the month, average income of each weekday |
 | `menu_margins`, `dish_cost` | dishes: price, cost, margin, portions sold, ingredients with amounts and costs |
 | `propose_debt_match`, `propose_expense_mark` | the payment and the decision on the card |
