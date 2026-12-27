@@ -300,6 +300,8 @@ def build(env: Env, models: Models, checkpointer=None):
             tell("action", **a)
         text, sources = used_only(f.text, f.sources) if "[" in f.text else (f.text, [x for x in f.sources if "url" not in x])  # a law that nothing points to is not a source
         place = nav.allowed(r.nav_id if r.nav_id in state["candidates"] else None, state["role"]) or nav.allowed(next((x["nav_id"] for x in sources if "nav_id" in x), None), state["role"])
+        if sources and all("url" in x for x in sources):
+            place = None  # the answer stands in a law, not on one of our pages
         names = ", ".join(specialist.NAMES[a.name][lang == "en"] for a in failed)
         text = "\n\n".join(filter(None, [text, SAY[lang]["part"].format(names) if failed else "", f.closing]))
         tell("replace", text=text)

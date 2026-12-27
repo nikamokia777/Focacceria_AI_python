@@ -213,6 +213,16 @@ async def test_a_changed_number_or_no_model_shows_both_answers_as_they_were(shop
     assert "97.3" not in r["text"] and MARGIN in r["text"] and "დაუდასტურებელი 0 [2]" in r["text"] and "**ბუღალტერია**" in r["text"]
 
 
+async def test_an_answer_from_a_law_has_a_link_and_no_button(shop, people, script, monkeypatch):
+    async def run(*a, **kw):
+        return specialist.Finding("დღგ არის 18% [1]", [{"label_ka": "x", "label_en": "x", "url": TAX.url, "article": "166"}], keep=True, closing=CONFIRM)
+
+    monkeypatch.setattr(specialist, "run", run)
+    script.answers = [accountant("რა არის დღგ?", nav_id="dashboard.fixed")]
+    r = await ask(people[0], "რა არის დღგ?")
+    assert r["ids"] == [] and r["sources"][0]["url"] == TAX.url and r["text"].endswith(CONFIRM)
+
+
 async def test_when_one_fails_the_other_still_answers_and_it_is_said(shop, people, script, monkeypatch):
     await run_two(shop, monkeypatch, fail={"finance": ModelsDown("x")})
     script.answers = [accountant(agents=("finance", "accountant"))] * 2
