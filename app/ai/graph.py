@@ -4,13 +4,14 @@
       └► find ─ the question names a place ─────────────────► save
            └► route (fast model: what is asked, which place) ─► save
                  ├► help (writes from the how-to texts) ──────► save
-                 └► specialist (looks up data with tools) ─────► save
+                 └► specialist (one, or up to three at once) ──► save
 
 A question for a specialist that isn't built yet (agents.yaml) gets an honest "not yet" and a button to the right tab.
 Every step tells the panel what it does through the stream writer. The state is kept between questions of one chat (checkpointer),
 but only `history` is used again.
 """
 
+import asyncio
 import re
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -27,6 +28,7 @@ from app.ai.rag import search
 from app.core.env import Env
 
 PROMPTS = Path(__file__).parent / "prompts"
+STANDS_IN = {"lawyer": "accountant"}  # until the Lawyer is built: the Labour Code is among the Accountant's laws
 KEEP = 6  # messages of the talk that are remembered
 CANDIDATES = 12
 Agent = Literal["finance", "accountant", "lawyer", "purchasing", "stock_kitchen", "delivery", "staff_tasks", "sales", "marketing"]
@@ -34,7 +36,7 @@ PAGES = {"/": {"ka": "მთავარი", "en": "Main"}, "/dashboard/": {"ka
 
 SAY = {
     "ka": {
-        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე. რა გჭირდებათ?",
+        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე, ასევე გადასახადებსა და ბუღალტერიაზე, კანონის მუხლებით. რა გჭირდებათ?",
         "two": "ორი ადგილი შეესაბამება. რომელი გჭირდებათ?",
         "ceo": "ეს ინფორმაცია მხოლოდ დირექტორისთვისაა.",
         "later": "ამ კითხვაზე თვითონ პასუხს ჯერ ვერ ვცემ. აქ ნახავთ:",
@@ -46,9 +48,10 @@ SAY = {
         "down": "ახლა კითხვას ბოლომდე ვერ ვამუშავებ. სიტყვების მიხედვით ყველაზე ახლოს ეს ადგილებია:",
         "budget": "დღევანდელი ლიმიტი ამოიწურა. სიტყვების მიხედვით ყველაზე ახლოს ეს ადგილებია:",
         "refused": "ამ კითხვაზე პასუხს ვერ გავცემ.",
+        "part": "ეს ნაწილი აკლია, ახლა ვერ მოვამზადე: {}.",
     },
     "en": {
-        "hello": "I help with this site: I find the right page or button and explain how things are done. For the CEO I answer about profit, debts, expenses and dish margins. What do you need?",
+        "hello": "I help with this site: I find the right page or button and explain how things are done. For the CEO I answer about profit, debts, expenses and dish margins, and about taxes and accounting, with the articles of the law. What do you need?",
         "two": "Two places fit. Which one do you need?",
         "ceo": "This information is only for the CEO.",
         "later": "I can't answer this myself yet. You can see it here:",
@@ -60,8 +63,13 @@ SAY = {
         "down": "I can't work out the question right now. By its words, these places are the closest:",
         "budget": "Today's limit is used up. By the question's words, these places are the closest:",
         "refused": "I can't answer this question.",
+        "part": "This part is missing, I couldn't prepare it now: {}.",
     },
 }
+
+
+class Refusal(Exception):
+    pass
 
 
 class Route(BaseModel):
@@ -140,11 +148,12 @@ def say(what: str, lang: str) -> dict:
     return {"text": SAY[lang][what], "places": [], "now": False, "sources": []}
 
 
-def specialist_for(r: Route, role: str) -> specialist.Agent | None:
-    """The first specialist the router chose that is built and may answer this person."""
+def specialists_for(r: Route, role: str) -> list[specialist.Agent]:
+    """The specialists the router chose that are built and may answer this person."""
     if r.intent in ("navigate", "how_to", "small_talk"):
-        return None
-    return next((specialist.built()[a] for a in r.agents if a in specialist.built() and may_ask(role, a)), None)
+        return []
+    names = [STANDS_IN.get(a, a) if a not in specialist.built() and r.intent in ("data", "legal") else a for a in r.agents]
+    return [specialist.built()[a] for a in dict.fromkeys(names) if a in specialist.built() and may_ask(role, a)][:3]
 
 
 def answer_for(r: Route, state: State) -> dict:
@@ -228,7 +237,7 @@ def build(env: Env, models: Models, checkpointer=None):
         out = {"route": r.model_dump(), "standalone": standalone}
         if r.intent == "how_to" and not r.agents and state["passages"]:
             return out
-        if specialist_for(r, state["role"]) and not (r.clarify and not r.nav_id):
+        if specialists_for(r, state["role"]) and not (r.clarify and not r.nav_id):
             return out
         a = answer_for(r, state)
         return {**out, "answer": {**a, "complete": nav.normal(standalone) == nav.normal(state["question"])}, "keep": bool(a["places"])}
@@ -266,24 +275,37 @@ def build(env: Env, models: Models, checkpointer=None):
 
     async def specialist_(state: State) -> dict:
         lang, r = state["lang"], Route(**state["route"])
-        agent = specialist_for(r, state["role"])
+        agents, user = specialists_for(r, state["role"]), specialist.Person(state["user_id"], state["role"])
+        depends = sorted({k for a in agents for k in specialist.depends(a)})
+        stamp = await env.kv.stamp(depends)  # before anything is read
+        got = await asyncio.gather(*(specialist.run(env, models, a, question=state["standalone"], lang=lang, talk=state.get("history") or [], user=user, others=tuple(b.name for b in agents if b is not a))
+                                     for a in agents), return_exceptions=True)
+        found = [(a, x) for a, x in zip(agents, got, strict=True) if isinstance(x, specialist.Finding) and not x.refused]
+        failed = [a for a, x in zip(agents, got, strict=True) if a not in [b for b, _ in found]]
+        for x in got:
+            if isinstance(x, BaseException) and not isinstance(x, ModelsDown | usage.NoBudget):
+                raise x
         try:
-            f = await specialist.run(env, models, agent, question=state["standalone"], lang=lang, talk=state.get("history") or [], user=specialist.Person(state["user_id"], state["role"]))
+            if not found:
+                raise next((x for x in got if isinstance(x, BaseException)), None) or Refusal
+            f = found[0][1] if len(found) == 1 else await specialist.together(env, models, found, question=state["standalone"], lang=lang, user=user)
+        except Refusal:
+            return {"answer": {**say("refused", lang), "complete": False}}
         except (ModelsDown, usage.NoBudget) as e:
             near = [p for p in [nav.allowed(r.nav_id, state["role"])] if p] or nav.search(state["question"], state["role"], 3)
             return {"answer": {**show(near, lang, intro=SAY[lang]["budget" if isinstance(e, usage.NoBudget) else "down"]), "complete": False}}
-        if f.refused:
-            return {"answer": {**say("refused", lang), "complete": False}}
         if f.backup:
             tell("note", code="backup")
         for a in f.actions:
             tell("action", **a)
-        text, sources = used_only(f.text, f.sources) if "[" in f.text else (f.text, f.sources)
-        place = nav.allowed(r.nav_id if r.nav_id in state["candidates"] else None, state["role"]) or nav.allowed(sources[0]["nav_id"] if sources else None, state["role"])
+        text, sources = used_only(f.text, f.sources) if "[" in f.text else (f.text, [x for x in f.sources if "url" not in x])  # a law that nothing points to is not a source
+        place = nav.allowed(r.nav_id if r.nav_id in state["candidates"] else None, state["role"]) or nav.allowed(next((x["nav_id"] for x in sources if "nav_id" in x), None), state["role"])
+        names = ", ".join(specialist.NAMES[a.name][lang == "en"] for a in failed)
+        text = "\n\n".join(filter(None, [text, SAY[lang]["part"].format(names) if failed else "", f.closing]))
         tell("replace", text=text)
         return {"answer": {"text": text, "shown": True, "places": [place.id] if place else [], "now": False, "sources": sources, "actions": [a["id"] for a in f.actions],
                            "complete": nav.normal(state["standalone"]) == nav.normal(state["question"])},
-                "keep": f.keep, "fresh_while": {"depends": f.depends, "stamp": f.stamp, "seconds": f.seconds}}
+                "keep": f.keep and not failed, "fresh_while": {"depends": depends, "stamp": stamp, "seconds": f.seconds}}
 
     async def save(state: State) -> dict:
         a = dict(state["answer"])
@@ -306,7 +328,7 @@ def build(env: Env, models: Models, checkpointer=None):
         return {"answer": a, "last": last, "history": [*history, *talk][-KEEP:]}
 
     def after_route(state: State) -> str:
-        return "save" if state["answer"] else "specialist" if specialist_for(Route(**state["route"]), state["role"]) else "help"
+        return "save" if state["answer"] else "specialist" if specialists_for(Route(**state["route"]), state["role"]) else "help"
 
     g = StateGraph(State)
     for name, step in {"recall": recall, "find": find, "route": route, "help": help_, "specialist": specialist_, "save": save}.items():

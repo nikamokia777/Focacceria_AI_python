@@ -11,3 +11,6 @@ backups/
 *.dump
 .env.*
 !.env.example
+# laws as they were downloaded: the assistant reads knowledge/law/
+knowledge/inbox/*
+!knowledge/inbox/README.md

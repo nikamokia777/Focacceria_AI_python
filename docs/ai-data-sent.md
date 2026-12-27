@@ -9,6 +9,10 @@ Only when somebody asks the assistant something. Nothing is sent by itself, and 
 | How-to answers | Anthropic | the question and the matching pieces of the app guide |
 | Finance: choosing what to look up | Anthropic | the question, the last messages of this chat, the names of the tools |
 | Finance: the answer | Google | the same, and the results of the tools below |
+| Accountant: choosing what to look up | Anthropic | the question, the last messages of this chat, the names of the tools, "LLC, VAT payer" and the size category |
+| Accountant: searching the laws | Google | the words to search for; the texts of the four laws (public; once, when they change) |
+| Accountant: the answer | Google | the same, and the results of the tools below |
+| A question for both | Anthropic | the two finished answers, to join them into one |
 
 When one company doesn't answer, the other gets the same things instead.
 
@@ -25,6 +29,19 @@ When one company doesn't answer, the other gets the same things instead.
 | `month_forecast` | expected income and profit of the month, average income of each weekday |
 | `menu_margins`, `dish_cost` | dishes: price, cost, margin, portions sold, ingredients with amounts and costs |
 | `propose_debt_match`, `propose_expense_mark` | the payment and the decision on the card |
+
+## The Accountant's tools (only for the CEO)
+
+It also uses `month_profit`, `profit_by_month`, `supplier_debts`, `money_spent` and `left_to_pay` from above.
+
+| Tool | What its result holds |
+|---|---|
+| `search_rules` | at most 5 passages of public laws. Nothing about the restaurant |
+| `documents_list` | Wolt, Glovo and Bolt reports: subject and date of the email, number of files, whether it was sent. Not the files, not the email's text, not the accountant's address |
+| `waybills_month` | suppliers' names, amounts and numbers of waybills of one month |
+| `propose_send_documents`, `propose_company_category` | which documents, or which category, stand on the card |
+
+A card for sending documents sends them only after the CEO's click, through the restaurant's own Gmail, only to the address written in the Documents tab.
 
 ## Never sent
 

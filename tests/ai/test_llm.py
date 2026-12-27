@@ -40,6 +40,14 @@ async def test_when_one_provider_is_down_the_other_answers_and_it_is_written_dow
     assert [(x.model, x.backup) for x in await rows(ai)] == [(SMART, True)]
 
 
+@pytest.mark.parametrize("lib", ["httpx", "httpx2"])  # Anthropic's library uses the first, Google's the second
+async def test_a_lost_connection_is_tried_again_and_then_the_other_provider_answers(ai, script, lib):
+    lost = pytest.importorskip(lib).ConnectError("no internet")
+    script.answers = [lost, lost, lost, "კარგი"]
+    r = await ai.ai.models.ask("smart", "test", ASK)
+    assert r.text == "კარგი" and r.backup and [c["model"] for c in script.calls] == [SMART] * 3 + [FAST]
+
+
 async def test_a_bad_request_is_not_repeated(ai, script):
     script.answers = [failure(400), "ok"]
     assert (await ai.ai.models.ask("fast", "test", ASK)).model == SMART

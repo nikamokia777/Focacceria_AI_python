@@ -21,3 +21,9 @@ def test_other_ways_of_writing_are_accepted(text):
     ("2025 წლის დეკემბერი", ["2025 წლის დეკემბერი"]), ("3 მიზეზი", ["3"]), ("24 ₾, ანუ 7 ₾-ით მეტი", ["7"]), ("ზედნადები 0900000003", ["0900000003"]), ("1 350 ₾", ["1 350"]), ("22 ₾", ["22"]), ("11 ვალი", ["11"])])
 def test_a_rounded_counted_or_made_up_number_is_found(text, bad):
     assert wrong(text, DATA) == bad
+
+
+def test_a_deadline_of_a_law_is_a_day_of_every_year():
+    rule = Known("ანგარიშგება წარედგინება არაუგვიანეს 1 ოქტომბრისა")
+    assert wrong("1 ოქტომბრამდე", rule) == [] and wrong("October 1", rule) == []
+    assert wrong("2 ოქტომბრამდე", rule) and wrong("2027 წლის 1 ოქტომბრამდე", rule)

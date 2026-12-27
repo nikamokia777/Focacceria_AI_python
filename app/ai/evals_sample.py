@@ -85,13 +85,17 @@ async def fill(env: Env) -> None:
                 break
             net = round(sum(v for d, v in daily[app].items() if a.isoformat() <= d <= b.isoformat()), 2) or 1500.0
             fee, i = round(net * rate, 2), f"{app}{k}"
-            docs.append({"id": i, "src": app, "day": b.isoformat(), "files": [{"fid": i, "name": i + ".pdf"}]})
+            docs.append({"id": i, "src": app, "day": b.isoformat(), "files": [{"fid": i, "name": i + ".pdf"}], "links": [], "text": "", "from": app,
+                         "subject": {"wolt": "Wolt payout report", "glovo": "Glovo invoicing report"}[app] + f" {a:%d.%m} – {b:%d.%m.%Y}"})
             kept[i] = {"v": 1, "n": 1, "rec": {"src": app, "no": i, "from": a.isoformat(), "to": b.isoformat(), "due": "", "gross": net, "promo": 0, "net": net, "adds": 0, "cash": 0, "carry": 0,
                                               "lines": [{"k": "commission", "label": "", "amt": fee, "vat": round(fee * 0.1525, 2)}], "payout": round(net - fee, 2)}}
     from app.services.apps import DOCS_KEY, INV_KEY
 
     await put(DOCS_KEY, {"items": docs})
     await put(INV_KEY, {"items": kept})
+    await put("docs:sent", {d["id"]: {"at": d["day"] + "T10:00:00.000Z", "to": ["accountant@sample.test"]} for d in docs[:3]})
+    await put("docs:send", {"to": ["accountant@sample.test"], "auto": False, "since": day.isoformat()[:8] + "01", "added": []})
+    await put("gmail:auth", {"refresh": "sample", "email": "restaurant@sample.test", "canSend": True})
     await put("dash:data:fixed", {"categories": [
         {"id": "c1", "key": "rent", "name": "", "dueDay": "5", "providers": [{"id": "p", "name": "", "amount": 5200, "paid": {month(0): True, month(1): True}}]},
         {"id": "c2", "key": "salaries", "name": "", "dueDay": "28", "providers": [{"id": "p", "name": "", "amount": 11400, "paid": {month(1): True}}]},

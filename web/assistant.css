@@ -58,7 +58,8 @@
 .as-go+.as-src{margin-top:10px}
 .as-src b{flex:none;min-width:14px;font-weight:650;color:var(--red-ink)}
 .as-src button{padding:0;border:0;background:none;text-align:start;text-decoration:underline;text-decoration-color:var(--rule-2);text-underline-offset:3px}
-.as-src button:hover{color:var(--red-ink)}
+.as-src a{color:inherit;text-decoration-color:var(--rule-2);text-underline-offset:3px}
+.as-src button:hover,.as-src a:hover{color:var(--red-ink)}
 .as-rate{display:flex;align-items:center;gap:2px;margin:8px 0 0 -9px}
 .as-rate .as-ib{width:36px;height:36px}
 .as-rate .as-ib[aria-pressed=true]{color:var(--green-ink)!important}

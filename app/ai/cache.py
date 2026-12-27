@@ -22,6 +22,7 @@ from app.core.env import Env
 
 HERE = Path(__file__).parent
 KNOWLEDGE = HERE.parents[1] / "knowledge" / "app"
+LAWS = KNOWLEDGE.parent / "law"
 DAY = 24 * 3600
 
 
@@ -31,8 +32,8 @@ def digest(*parts) -> str:
 
 @lru_cache
 def version() -> str:
-    """Changes when a prompt, an agent, the list of places, a how-to text or the assistant's code changes."""
-    files = sorted([*HERE.rglob("*.md"), *HERE.rglob("*.yaml"), *HERE.rglob("*.py"), *KNOWLEDGE.glob("*.md")])
+    """Changes when a prompt, an agent, the list of places, a how-to text, a law or the assistant's code changes."""
+    files = sorted([*HERE.rglob("*.md"), *HERE.rglob("*.yaml"), *HERE.rglob("*.py"), *KNOWLEDGE.glob("*.md"), *LAWS.glob("*.md")])
     return digest([(f.name, hashlib.sha256(f.read_bytes()).hexdigest()) for f in files])
 
 

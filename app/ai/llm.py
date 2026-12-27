@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import anthropic
-import httpx
 from google.genai import errors as google_errors
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
@@ -74,8 +73,8 @@ def _status(e: BaseException) -> int | None:
 
 
 def _is_model_error(e: Exception) -> bool:
-    timeouts = (TimeoutError, httpx.TransportError, anthropic.APIConnectionError)
-    if isinstance(e, timeouts) or isinstance(e, anthropic.APIError | google_errors.APIError):
+    # by name: Google's library uses httpx2, whose errors are not httpx's
+    if any(c.__name__ == "TransportError" for c in type(e).__mro__) or isinstance(e, TimeoutError | anthropic.APIConnectionError) or isinstance(e, anthropic.APIError | google_errors.APIError):
         return True
     return type(e).__module__.startswith("langchain") or _status(e) is not None
 

@@ -47,6 +47,7 @@ class Result:
     warnings: list[str] = field(default_factory=list)
     facts: list[tuple[str, str, str]] = field(default_factory=list)  # (Georgian name, English name, value): shown when no model text can be trusted
     action: dict | None = None  # a card for a person
+    passages: list[dict] = field(default_factory=list)  # the sources of data["passages"], one for each, in the same order
 
 
 @dataclass
@@ -88,14 +89,14 @@ def local_time(env: Env, at_ms: float | None = None) -> str:
 PRIVATE = re.compile(r"\bGE\d{2}[A-Z]{2}\d{10,16}\w*|(?<!\d)(?:\+?995[\s-]?)?\d(?:[\s-]?\d){8,}(?!\d)", re.I)
 
 
-def safe(v):
+def safe(v, most: int = 300):
     """The value without account numbers, personal numbers and phones, and without anything that looks like our own marks."""
     if isinstance(v, str):
-        return PRIVATE.sub("…", re.sub(r"</?\s*untrusted[^>]*>", "", v, flags=re.I))[:300]
+        return PRIVATE.sub("…", re.sub(r"</?\s*untrusted[^>]*>", "", v, flags=re.I))[:most]
     if isinstance(v, dict):
-        return {k: x if k == "waybill" else safe(x) for k, x in v.items()}  # a waybill's number is as long as a phone's, but it is no secret
+        return {k: x if k == "waybill" else safe(x, 6000 if k == "text" else most) for k, x in v.items()}  # a waybill's number is as long as a phone's, but it is no secret
     if isinstance(v, list | tuple):
-        return [safe(x) for x in v]
+        return [safe(x, most) for x in v]
     return v
 
 
@@ -161,9 +162,9 @@ async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | No
 
 
 def by_name() -> dict[str, Tool]:
-    from app.ai.tools import actions, finance, menu
+    from app.ai.tools import actions, documents, finance, menu, rules
 
-    return {t.name: t for m in (finance, menu, actions) for t in m.TOOLS}
+    return {t.name: t for m in (finance, menu, documents, rules, actions) for t in m.TOOLS}
 
 
 def schema(t: Tool) -> dict:

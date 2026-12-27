@@ -1,4 +1,4 @@
-"""Puts the app guide into the database: every place of nav/registry.yaml and every how-to of knowledge/app/.
+"""Puts the texts into the database: the app guide (every place of nav/registry.yaml, every how-to of knowledge/app/) and the laws of knowledge/law/.
 
 Runs by itself when the app starts with the assistant on. Only what changed is written and only new pieces get a vector, so most
 starts cost nothing. By hand:  uv run python -m app.ai.rag.ingest
@@ -8,18 +8,21 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass
+from datetime import date
 
 import yaml
 from sqlalchemy import text
 
 from app.ai import nav
 from app.ai.cache import KNOWLEDGE, digest
+from app.ai.rag import law
 from app.ai.rag.chunk import Chunk, split_text, tokens
 from app.ai.rag.embed import EmbedError, as_document, embed, vector_text
 from app.ai.usage import NoBudget
 from app.core.env import Env
 
 log = logging.getLogger("focacceria.ai")
+PAUSE = 1  # 0 in tests
 
 
 @dataclass
@@ -30,9 +33,13 @@ class Document:
     chunks: list[Chunk]
     roles: list[str]
     language: str = "ka"
+    url: str | None = None
+    version: str | None = None
+    valid_from: str | None = None
+    valid_to: str | None = None
 
     def hash(self) -> str:
-        return digest(self.title, self.language, self.roles, [(c.heading_path, c.article, c.content, c.metadata) for c in self.chunks])
+        return digest(self.title, self.language, self.roles, self.url, self.version, self.valid_from, self.valid_to, [(c.heading_path, c.article, c.content, c.metadata) for c in self.chunks])
 
 
 def app_guide() -> list[Document]:
@@ -51,6 +58,11 @@ def app_guide() -> list[Document]:
     return docs
 
 
+def law_books(collection: str) -> list[Document]:
+    return [Document(collection, x.key, x.title_ka, law.chunks(x), law.ROLES, url=x.url, version=str(x.version), valid_from=x.valid_from, valid_to=x.valid_to)
+            for x in law.laws() if x.collection == collection]
+
+
 async def store(env: Env, collection: str, docs: list[Document]) -> dict:
     """Writes the changed documents and removes the ones that are gone. The collection is locked, so two starts can't mix."""
     done = {"same": 0, "written": 0, "removed": 0}
@@ -62,14 +74,20 @@ async def store(env: Env, collection: str, docs: list[Document]) -> dict:
             if old.pop(d.key, None) == h:
                 done["same"] += 1
                 continue
+            if not done["written"]:  # pieces whose text stays the same keep their vector: a new version of a law costs only its changes
+                await s.execute(text("""CREATE TEMP TABLE kept ON COMMIT DROP AS SELECT DISTINCT ON (c.content_hash) c.content_hash AS h, c.embedding AS v, c.embedding_model AS m
+                                        FROM ai_chunks c JOIN ai_documents d ON d.id = c.document_id WHERE d.collection = :c AND c.embedding IS NOT NULL"""), {"c": collection})
             await s.execute(text("DELETE FROM ai_documents WHERE collection = :c AND key = :k"), {"c": collection, "k": d.key})
-            did = (await s.execute(text("INSERT INTO ai_documents (collection, key, title, language, content_hash, roles) VALUES (:c, :k, :t, :l, :h, :r) RETURNING id"),
-                                   {"c": collection, "k": d.key, "t": d.title, "l": d.language, "h": h, "r": d.roles})).scalar_one()
+            did = (await s.execute(text("""INSERT INTO ai_documents (collection, key, title, language, content_hash, roles, source_url, version_label, valid_from, valid_to)
+                                           VALUES (:c, :k, :t, :l, :h, :r, :u, :v, :f, :e) RETURNING id"""),
+                                   {"c": collection, "k": d.key, "t": d.title, "l": d.language, "h": h, "r": d.roles, "u": d.url, "v": d.version,
+                                    "f": date.fromisoformat(d.valid_from) if d.valid_from else None, "e": date.fromisoformat(d.valid_to) if d.valid_to else None})).scalar_one()
             for i, c in enumerate(d.chunks):
                 await s.execute(text("""INSERT INTO ai_chunks (document_id, ordinal, heading_path, article, content, token_count, content_hash, metadata)
                                         VALUES (:d, :i, :p, :a, :c, :n, :h, CAST(:m AS jsonb))"""),
                                 {"d": did, "i": i, "p": c.heading_path, "a": c.article, "c": c.content, "n": tokens(c.content),
                                  "h": digest(d.title, c.heading_path, c.article, c.content), "m": _json(c.metadata)})
+            await s.execute(text("UPDATE ai_chunks SET embedding = kept.v, embedding_model = kept.m FROM kept WHERE document_id = :d AND content_hash = kept.h"), {"d": did})
             done["written"] += 1
         for k in old:
             await s.execute(text("DELETE FROM ai_documents WHERE collection = :c AND key = :k"), {"c": collection, "k": k})
@@ -83,6 +101,18 @@ def _json(x) -> str:
     return json.dumps(x, ensure_ascii=False)
 
 
+async def _patiently(env: Env, texts: list[str]) -> list[list[float]]:
+    """The laws are many pieces, and Google takes only so many in a minute."""
+    for wait in (20, 40, 60):
+        try:
+            return await embed(env, texts)
+        except EmbedError as e:
+            if str(e) != "HTTP 429":
+                raise
+            await asyncio.sleep(wait * PAUSE)
+    return await embed(env, texts)
+
+
 async def add_vectors(env: Env) -> int:
     """For the pieces that have none yet, or one from another model (vectors of two models can't be compared)."""
     model, n = env.settings.AI_MODEL_EMBED, 0
@@ -93,23 +123,32 @@ async def add_vectors(env: Env) -> int:
         if not rows:
             return n
         texts = [as_document(r.title, "\n".join(filter(None, [r.heading_path, r.article, r.content]))) for r in rows]
-        vectors = await embed(env, texts)
+        vectors = await _patiently(env, texts)
         async with env.db.sessions() as s, s.begin():
             await s.execute(text("UPDATE ai_chunks SET embedding = CAST(:v AS vector), embedding_model = :m WHERE id = :id"),
                             [{"v": vector_text(v), "m": model, "id": r.id} for r, v in zip(rows, vectors, strict=True)])
         n += len(rows)
 
 
-async def ingest_app_guide(env: Env) -> dict:
+async def _ingest(env: Env, collection: str, docs: list[Document]) -> dict:
     """Without a key or a budget the texts are still searched by their words; the vectors are added at a later start."""
-    done = await store(env, "app_guide", app_guide())
+    done = await store(env, collection, docs)
     try:
         done["vectors"] = await add_vectors(env)
     except (EmbedError, NoBudget) as e:
-        log.warning("app guide: no vectors yet (%s)", e or type(e).__name__)
+        log.warning("%s: some pieces have no vectors yet (%s)", collection, e or type(e).__name__)
         done["vectors"] = None
-    log.info("app guide: %s", done)
+    log.info("%s: %s", collection, done)
     return done
+
+
+async def ingest_app_guide(env: Env) -> dict:
+    return await _ingest(env, "app_guide", app_guide())
+
+
+async def ingest_all(env: Env) -> dict:
+    """The app guide first: it is small, and every question needs it."""
+    return {"app_guide": await ingest_app_guide(env), **{c: await _ingest(env, c, law_books(c)) for c in ("law", "accounting")}}
 
 
 async def _main() -> None:
@@ -118,7 +157,7 @@ async def _main() -> None:
 
     env = make_env(get_settings())
     try:
-        print(await ingest_app_guide(env))
+        print(await ingest_all(env))
     finally:
         await env.http.aclose()
         await env.db.close()

@@ -33,11 +33,13 @@ class Known:
         text = "\n".join(texts)
         self.days = {(int(y), int(m), int(d)) for y, m, d in re.findall(r"\b(20\d\d)-(\d\d)-(\d\d)\b", text)}
         self.months = {(int(y), int(m)) for y, m in re.findall(r"\b(20\d\d)-(\d\d)\b", text)}
+        # "1 ოქტომბრისა" of a law: a day of every year
+        self.yearly = {(_month(m["m"]), int(m["d"])) for m in re.finditer(rf"\b(?P<d>\d{{1,2}})\s+{MONTH}", text, re.I)}
         self.numbers = {v for n in NUMBER.findall(re.sub(r"\b20\d\d-\d\d(-\d\d)?\b", " ", text)) for v in _plain(n)}
         self.years = {y for y, _ in self.months}
 
     def day(self, m: int, d: int, y: int | None = None) -> bool:
-        return any(m == b and d == c and y in (None, a) for a, b, c in self.days)
+        return any(m == b and d == c and y in (None, a) for a, b, c in self.days) or y is None and (m, d) in self.yearly
 
     def month(self, m: int, y: int | None = None) -> bool:
         return any(m == b and y in (None, a) for a, b in self.months)
@@ -85,3 +87,45 @@ def wrong(text: str, known: Known) -> list[str]:
             bad.append(m[0])
     # "05.12": a day without its year is found above as the number 5.12
     return [b for b in dict.fromkeys(bad) if not (re.fullmatch(r"\d{1,2}\.\d{2}", b) and known.day(int(b[-2:]), int(b.split(".")[0])))]
+
+
+# ── articles and rates of a law ──────────────────────────────────────────────
+RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+NAMED = re.compile(rf"მუხლ\w*\s*(?:№\s*)?(\d+(?:[{RAISED}]+|\^\d+)?)|(\d+(?:[{RAISED}]+|\^\d+)?)\s*(?:-?ე)?\s+მუხლ|\bart(?:icle|\.)\s*(\d+(?:[{RAISED}]+|\^\d+)?)", re.I)
+
+
+def _article(s: str) -> str:
+    return re.sub(r"\^(\d+)", lambda m: m[1].translate(str.maketrans("0123456789", RAISED)), s)
+
+
+def uncited(text: str, passages: dict[int, dict], other: Known) -> list[str]:
+    """What a line says about a law without the right source beside it.
+
+    passages: source number → {article, text}. other: numbers known from elsewhere (the restaurant's data, the question, today).
+    In every line the named articles, and the numbers that come only from a law, must stand in a passage whose marker is in that line.
+    """
+    bad: list[str] = []
+    for line in text.splitlines():
+        cited = [passages[n] for n in map(int, re.findall(r"\[(\d+)\]", line)) if n in passages]
+        texts = "\n".join(f"{p['article']}\n{p['text']}" for p in cited)
+        own = {p["article"] for p in cited} | {_article(next(g for g in m.groups() if g)) for m in NAMED.finditer(texts)}
+        for m in NAMED.finditer(line):
+            if _article(next(g for g in m.groups() if g)) not in own:
+                bad.append(m[0].strip())
+        rest = NAMED.sub(" ", line)
+        far = set(wrong(rest, other))
+        if far:
+            bad += [x for x in wrong(rest, Known(texts)) if x in far]
+    return list(dict.fromkeys(bad))
+
+
+def mark(text: str, passages: dict[int, dict], other: Known) -> str:
+    """Puts the marker on a line that has none (like the one that introduces a list), when a passage cited elsewhere in the text holds all it says. `uncited` then finds nothing there."""
+    cited = [n for n in dict.fromkeys(map(int, re.findall(r"\[(\d+)\]", text))) if n in passages]
+    out = []
+    for line in text.split("\n"):
+        if not re.search(r"\[\d+\]", line) and uncited(line, passages, other):
+            if n := next((n for n in cited if not uncited(f"{line} [{n}]", passages, other)), None):
+                line = re.sub(r"\s*([.:;]?)\s*$", rf" [{n}]\1", line, count=1)
+        out.append(line)
+    return "\n".join(out)

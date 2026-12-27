@@ -211,7 +211,7 @@ async def test_with_many_pieces_the_index_is_used_and_finds_what_a_full_search_f
                 await do(setting)
             # a small group is quicker (and exact) without the index, and PostgreSQL knows it: here the index must show what it can
             await do(f"SET LOCAL {'enable_indexscan' if exact else 'enable_sort'} = off")
-            p = {"v": v, "collection": collection, "role": "ceo", "on": date.fromisoformat(TODAY), "model": "gemini-embedding-2", "max": 2}
+            p = {"v": v, "collections": [collection], "keys": [], "only": "", "role": "ceo", "on": date.fromisoformat(TODAY), "model": "gemini-embedding-2", "max": 2}
             plan = "\n".join(r[0] for r in await do("EXPLAIN " + search.NEAR, **p))
             assert ("ix_ai_chunks_embedding" in plan) is not exact, plan
             ids = [r[0] for r in await do(search.NEAR, **p)]

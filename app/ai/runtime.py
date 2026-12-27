@@ -50,10 +50,10 @@ class Assistant:
         await actions.expire(self.env)
 
     async def _daily(self) -> None:
-        from app.ai.rag.ingest import ingest_app_guide
+        from app.ai.rag.ingest import ingest_all
 
         while True:
-            for job in (self.tidy, lambda: ingest_app_guide(self.env)) if self.env.db.is_postgres else (self.tidy,):
+            for job in (self.tidy, lambda: ingest_all(self.env)) if self.env.db.is_postgres else (self.tidy,):
                 try:
                     await job()
                 except Exception:  # noqa: BLE001 — the chat works without it; tomorrow is another try

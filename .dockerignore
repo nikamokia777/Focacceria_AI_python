@@ -12,3 +12,6 @@ __pycache__
 tests
 docs
 backups
+# laws as they were downloaded: the assistant reads knowledge/law/
+knowledge/inbox/*
+!knowledge/inbox/README.md

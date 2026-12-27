@@ -5,14 +5,15 @@ the new values. Only the Approve button on that card, pressed by a person with t
 same service function the page uses. No model runs in between. The first decision counts. After 48 hours a card runs out.
 Nothing here can send money, and nothing may be added that does.
 
-Each specialist's types come with that specialist: `task_create`, and Finance's `debt_decision` and `expense_mark` (CEO only).
+Each specialist's types come with that specialist: `task_create`, Finance's `debt_decision` and `expense_mark`, the Accountant's
+`docs_send` and `company_category` (all four CEO only).
 """
 
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
@@ -155,10 +156,75 @@ async def _mark_run(env: Env, p: ExpenseMark, user: User) -> dict:
     return {"done": True}
 
 
+# ── docs_send: app invoices to the accountant ────────────────────────────────
+class DocsSend(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[str] = Field(min_length=1, max_length=20)  # never an address: the recipients are the ones of the Documents tab
+
+
+async def _docs_card(env: Env, p: DocsSend) -> Card:
+    from app.services import docs
+
+    idx, st = await docs.load_index(env), await docs.load_send(env)
+    by = {d["id"]: d for d in idx["items"]}
+    rows = [{"label_ka": "მიმღები", "label_en": "Send to", "after": ", ".join(st["to"])}]
+    rows += [{"label_ka": by[i]["src"].capitalize(), "label_en": by[i]["src"].capitalize(), "after": f"{_day(by[i]['day'])} · {by[i]['subject'][:100]} · {len(by[i]['files'])} ფაილი / files"} for i in p.ids]
+    return Card(f"დოკუმენტების გაგზავნა: {len(p.ids)}", f"Send documents: {len(p.ids)}", rows)
+
+
+async def _docs_now(env: Env, p: DocsSend) -> dict:
+    """Another recipient, or a document that was sent meanwhile, means the card no longer says the truth."""
+    from app.services import docs
+
+    st, sent = await docs.load_send(env), await docs.load_sent(env)
+    return {"to": st["to"], "sent": [i for i in p.ids if (sent.get(i) or {}).get("to")]}
+
+
+async def _docs_run(env: Env, p: DocsSend, user: User) -> dict:
+    from app.services import docs
+
+    await docs.queue_docs(env, p.ids)
+    failed = 0
+    for i in p.ids:  # one email each, as the page does; what was sent is remembered, so nothing goes twice
+        r = await docs.send_one(env, i)
+        if r.get("error") not in (None, "already_sent"):
+            failed += 1
+    if failed:
+        raise ValueError(f"{failed} of {len(p.ids)} were not sent")
+    return {"sent": len(p.ids)}
+
+
+# ── company_category: the size category of the accounting law ────────────────
+class CompanyCategory(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    category: Literal["I", "II", "III", "IV"]
+
+
+async def _category_card(env: Env, p: CompanyCategory) -> Card:
+    from app.services.company import load_company
+
+    return Card("კომპანიის კატეგორია", "The company's category", [{"label_ka": "ანგარიშგების კატეგორია", "label_en": "Reporting category", "before": (await load_company(env))["category"] or "—", "after": p.category}])
+
+
+async def _category_now(env: Env, p: CompanyCategory) -> dict:
+    from app.services.company import load_company
+
+    return {"category": (await load_company(env))["category"]}
+
+
+async def _category_run(env: Env, p: CompanyCategory, user: User) -> dict:
+    from app.services.company import save_category
+
+    await save_category(env, p.category)
+    return {"done": True}
+
+
 TYPES: dict[str, Type] = {
     "task_create": Type(TaskCreate, "manager", _task_card, _task_run),
     "debt_decision": Type(DebtDecision, "ceo", _debt_card, _debt_run, _debt_now),
     "expense_mark": Type(ExpenseMark, "ceo", _mark_card, _mark_run, _mark_now),
+    "docs_send": Type(DocsSend, "ceo", _docs_card, _docs_run, _docs_now),
+    "company_category": Type(CompanyCategory, "ceo", _category_card, _category_run, _category_now),
 }
 
 

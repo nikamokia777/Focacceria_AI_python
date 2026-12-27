@@ -13,8 +13,8 @@ const STR = {
     name: "ასისტენტი", open: "ასისტენტის გახსნა", close: "დახურვა", fresh: "ახალი საუბარი", past: "წინა საუბრები", big: "გადიდება", small: "დაპატარავება",
     hello: "რა გჭირდებათ?", hint: "ვიპოვი საჭირო გვერდს ან ღილაკს და გაჩვენებთ.", ph: "დაწერეთ კითხვა", send: "გაგზავნა", stop: "გაჩერება", back: "უკან",
     try: ["სად დავამატო ახალი პროდუქტი?", "სად ჩანს ხარჯები?", "როგორ დავამტკიცო ზედნადები?", "სად არის Wolt-ის ინვოისები?"],
-    hint_ceo: "ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე. ვიპოვი საჭირო გვერდსაც.",
-    try_ceo: ["რომელ კერძს აქვს ყველაზე პატარა მარჟა და რატომ?", "ამ თვის მოგება რამდენია და რა ამცირებს?", "რამდენი გვმართებს მომწოდებლების?", "სად დავამატო ახალი პროდუქტი?"],
+    hint_ceo: "ვპასუხობ მოგებაზე, ვალებზე, ხარჯებზე, კერძების მარჟაზე, გადასახადებსა და შრომის კანონზე. ვიპოვი საჭირო გვერდსაც.",
+    try_ceo: ["რომელ კერძს აქვს ყველაზე პატარა მარჟა და რატომ?", "ამ თვის მოგება რამდენია და რა ამცირებს?", "რამდენი გვმართებს მომწოდებლების?", "როდემდე უნდა გადავიხადოთ დღგ?", "სად დავამატო ახალი პროდუქტი?"],
     think: "ვფიქრობ…", left: n => `დარჩა ${n} სიმბოლო`, sources: "წყაროები", good: "კარგი პასუხია", bad: "ცუდი პასუხია", thanks: "გმადლობთ", why: "რა იყო არასწორი?", tell: "გაგზავნა",
     go: x => x, wait: "გასამტკიცებელია", yes: "დამტკიცება", no: "უარყოფა", until: x => `ძალაშია ${x}-მდე`,
     done: x => `დამტკიცებულია: ${x}`, refused: x => `უარყოფილია: ${x}`, none: "საუბრები ჯერ არ არის", del: "საუბრის წაშლა", del_ask: "წაიშალოს ეს საუბარი?",
@@ -29,8 +29,8 @@ const STR = {
     name: "Assistant", open: "Open the assistant", close: "Close", fresh: "New chat", past: "Earlier chats", big: "Expand", small: "Make smaller",
     hello: "What do you need?", hint: "I'll find the right page or button and show it to you.", ph: "Write a question", send: "Send", stop: "Stop", back: "Back",
     try: ["Where do I add a new product?", "Where can I see expenses?", "How do I approve a waybill?", "Where are the Wolt invoices?"],
-    hint_ceo: "I answer about profit, debts, expenses and dish margins. I also find the right page.",
-    try_ceo: ["Which dish has the smallest margin and why?", "What is this month's profit and what lowers it?", "How much do we owe suppliers?", "Where do I add a new product?"],
+    hint_ceo: "I answer about profit, debts, expenses, dish margins, taxes and labour law. I also find the right page.",
+    try_ceo: ["Which dish has the smallest margin and why?", "What is this month's profit and what lowers it?", "How much do we owe suppliers?", "By when must we pay VAT?", "Where do I add a new product?"],
     think: "Thinking…", left: n => `${n} characters left`, sources: "Sources", good: "Good answer", bad: "Bad answer", thanks: "Thank you", why: "What was wrong?", tell: "Send",
     go: x => `Open ${x}`, wait: "Waiting for approval", yes: "Approve", no: "Reject", until: x => `Valid until ${x}`,
     done: x => `Approved: ${x}`, refused: x => `Rejected: ${x}`, none: "No chats yet", del: "Delete this chat", del_ask: "Delete this chat?",
@@ -208,7 +208,7 @@ function drawAnswer(m) {
   if (go.length) n.append(el("div.as-go", null, go.map(p => el("button", { type: "button", onclick: () => navigate(p.id, m) }, s("go")(placeName(p)), icon("go", 18)))));
   (m.actions || []).forEach(a => n.append(drawAction(a)));
   if ((m.sources || []).length && !m.busy) n.append(el("ul.as-src", { "aria-label": s("sources") }, m.sources.map((x, i) => el("li", null, el("b", null, String(i + 1)),
-    place(x.nav_id) ? el("button", { type: "button", onclick: () => navigate(x.nav_id, m) }, x["label_" + lang] || x.label_ka) : el("span", null, x["label_" + lang] || x.label_ka)))));
+    /^https:\/\/matsne\.gov\.ge\//.test(x.url || "") ? el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, x["label_" + lang] || x.label_ka) : place(x.nav_id) ? el("button", { type: "button", onclick: () => navigate(x.nav_id, m) }, x["label_" + lang] || x.label_ka) : el("span", null, x["label_" + lang] || x.label_ka)))));
   if (m.id && !m.busy && !m.error) n.append(drawRate(m));
   return n;
 }

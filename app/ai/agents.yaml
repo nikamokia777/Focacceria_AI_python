@@ -1,8 +1,16 @@
 # first: fast = the quick model chooses the first lookups, and `model` reads the results, looks up more if needed, and writes. Saves seconds.
 # The specialists. One runner (specialist.py) works for all of them: a specialist is only this configuration and a prompt.
+# company: it is told the company's form, VAT and size category. closing: the line Python puts at the end of its answers.
 # model: smart (AI_MODEL_SMART) or fast (AI_MODEL_FAST). Who may ask it: access.py. A specialist that isn't here isn't built yet.
 finance:
   model: smart
   first: fast
   effort: low
   tools: [month_profit, profit_by_month, supplier_debts, payments_to_check, money_spent, left_to_pay, month_forecast, menu_margins, dish_cost, propose_debt_match, propose_expense_mark]
+accountant:
+  model: smart
+  first: fast
+  effort: low
+  company: true
+  closing: accountant
+  tools: [search_rules, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, propose_send_documents, propose_company_category]
