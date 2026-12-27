@@ -95,7 +95,7 @@ async function call(path, method = "GET", body) {
 }
 const server = {
   nav: () => call("/nav"), threads: () => call("/threads"), thread: id => call("/threads/" + encodeURIComponent(id)), remove: id => call("/threads/" + encodeURIComponent(id), "DELETE"),
-  decide: (id, yes) => call(`/actions/${encodeURIComponent(id)}/${yes ? "approve" : "reject"}`, "POST", {}), rate: b => call("/feedback", "POST", b), usage: () => call("/usage"),
+  waiting: () => call("/actions"), decide: (id, yes) => call(`/actions/${encodeURIComponent(id)}/${yes ? "approve" : "reject"}`, "POST", {}), rate: b => call("/feedback", "POST", b), usage: () => call("/usage"),
   // the answer comes in small events: "event: text\ndata: {…}\n\n"
   async ask(body, on, signal) {
     const r = await fetch("/api/assistant/chat", { method: "POST", credentials: "same-origin", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -116,7 +116,7 @@ const server = {
 
 // ---------- state ----------
 let api = server, root = null, shown = false, lang = "ka", role = "manager";
-let open = false, big = false, view = "chat", thread = "", msgs = [], running = null, places = [], pastList = null, costs = null, draft = "";
+let open = false, big = false, view = "chat", thread = "", msgs = [], running = null, places = [], pastList = null, costs = null, waiting = [], draft = "";
 const s = k => STR[lang][k];
 const q = sel => root.querySelector(sel);
 const keep = () => mem.set(KEEP, { open, thread });
@@ -151,7 +151,7 @@ function layout() {
 function setOpen(v, focus = true) {
   open = v; if (!v) big = false;
   keep(); layout(); draw();
-  if (v) { dispatchEvent(new CustomEvent("side-open", { detail: "assistant" })); if (focus) q("textarea").focus({ preventScroll: true }); down(); }
+  if (v) { dispatchEvent(new CustomEvent("side-open", { detail: "assistant" })); if (focus) q("textarea").focus({ preventScroll: true }); down(); loadWaiting(); }
   else if (focus) q(".as-open").focus({ preventScroll: true });
 }
 function setBig(v) { big = v; layout(); head(); down(); }
@@ -161,8 +161,13 @@ function setView(v) {
   if (v === "cost") api.usage().then(r => { costs = r; if (view === "cost") draw(); }).catch(() => setView("chat"));
   if (v === "chat") { q("textarea").focus({ preventScroll: true }); down(); }
 }
-function fresh() { if (running) stop(); thread = ""; msgs = []; keep(); setView("chat"); }
-const down = () => { const b = q(".as-body"); b.scrollTop = b.scrollHeight; };
+function fresh() { if (running) stop(); thread = ""; msgs = []; keep(); setView("chat"); loadWaiting(); }
+const down = () => { const b = q(".as-body"); b.scrollTop = msgs.length || view !== "chat" ? b.scrollHeight : 0; };
+// cards of other chats and of the other person that wait for this one's decision: on the first screen
+function loadWaiting() {
+  if (!api.waiting || msgs.length) return;
+  api.waiting().then(r => { waiting = r.actions; if (view === "chat" && !msgs.length) draw(); }).catch(() => {});
+}
 
 // ---------- drawing ----------
 function head() {
@@ -188,7 +193,7 @@ function typing() {
   q(".as-left").hidden = left > 200; q(".as-left").textContent = left > 200 ? "" : s("left")(left);
 }
 function drawChat() {
-  if (!msgs.length) return [el("div.as-hello", null, el("b", null, s("hello")), el("span", null, s(role === "ceo" ? "hint_ceo" : "hint"))),
+  if (!msgs.length) return [el("div.as-hello", null, el("b", null, s("hello")), el("span", null, s(role === "ceo" ? "hint_ceo" : "hint"))), ...waiting.map(drawAction),
     el("div.as-try", null, s(role === "ceo" ? "try_ceo" : "try").map(x => el("button", { type: "button", onclick: () => ask(x) }, x, icon("go", 18))))];
   const box = el("div.as-thread", { role: "log", "aria-live": "polite" });
   msgs.forEach(m => box.append(m.role === "user" ? el("div.as-msg.as-q", null, m.text) : drawAnswer(m)));
@@ -227,7 +232,7 @@ function drawAction(a) {
     e.currentTarget.parentNode.querySelectorAll("button").forEach(b => { b.disabled = true; });
     let next;
     try { next = (await api.decide(a.id, yes)).action; } catch (err) { next = (err.body && err.body.action) || { ...a, error: true }; }
-    Object.assign(a, next); msgs.forEach(m => (m.actions || []).includes(a) && redraw(m));
+    Object.assign(a, next); msgs.forEach(m => (m.actions || []).includes(a) && redraw(m)); if (waiting.includes(a) && !msgs.length && view === "chat") draw();
   };
   return el("section.as-act", { "aria-label": s("wait") }, el("h3", null, a["summary_" + lang] || a.summary_ka),
     el("div.as-when", null, a.status === "pending" ? `${s("wait")} · ${s("until")(a.expires)}` : ""),
@@ -334,7 +339,7 @@ async function show(on, opts = {}) {
   if (opts.role) role = opts.role;
   const first = on && !shown;
   shown = !!on; root.hidden = !shown;
-  if (!shown) { if (running) stop(); open = big = false; thread = ""; msgs = []; pastList = costs = null; places = []; view = "chat"; q("textarea").value = ""; mem.set(KEEP, null); layout(); return; }
+  if (!shown) { if (running) stop(); open = big = false; thread = ""; msgs = []; waiting = []; pastList = costs = null; places = []; view = "chat"; q("textarea").value = ""; mem.set(KEEP, null); layout(); return; }
   if (!first) return draw();
   const was = mem.get(KEEP) || {}, go = mem.get(GO);
   mem.set(GO, null);
@@ -342,7 +347,7 @@ async function show(on, opts = {}) {
   layout(); draw();
   try { places = (await api.nav()).items; } catch (_) { shown = false; root.hidden = true; layout(); return; } // switched off on the server
   if (was.thread) await load(was.thread).catch(() => { thread = ""; });
-  draw(); down();
+  draw(); down(); if (open) loadWaiting();
   if (go && place(go.id)) navigate(go.id, msgs[msgs.length - 1]);
 }
 

@@ -31,6 +31,7 @@
 .as-hello{margin:4px 0 14px}
 .as-hello b{display:block;font-size:19px;font-weight:650;line-height:1.35;margin-bottom:4px}
 .as-hello span{color:var(--text-2)}
+.as-hello ~ .as-act{margin:0 0 14px}
 .as-try{display:grid;border-top:1px solid var(--rule)}
 .as-try button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 4px;border:0;border-bottom:1px solid var(--rule);background:none;text-align:start}
 .as-try button:hover{background:var(--panel-2)}
@@ -74,6 +75,7 @@
 .as-act dl{margin:0;border-top:1px solid var(--rule)}
 .as-act dl div{display:flex;justify-content:space-between;gap:14px;padding:8px 16px;border-bottom:1px solid var(--rule)}
 .as-act dt{color:var(--text-2)}
+.as-act dt,.as-act dd{overflow-wrap:break-word}
 .as-act dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
 .as-act s{margin-right:8px;color:var(--text-2)}
 .as-act dd b{font-weight:650}
