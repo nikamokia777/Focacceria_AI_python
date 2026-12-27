@@ -15,8 +15,8 @@ Agents
 - finance: profit, supplier debts, bank matching, expenses, what is left to pay, budget, cash forecast; price, cost and margin of dishes, and what a dish's cost is made of
 - accountant: taxes, VAT, payroll taxes, tax fines (waybills, cash register, late declarations), pension contributions, bookkeeping rules, waybills not confirmed, sending app invoices to the accountant, the company's size category and reporting duties
 - lawyer: laws, contracts, labour rules, food-safety law, personal data
-- purchasing: suppliers, waybills, prices, orders, bazaar
-- stock_kitchen: stock, counts, recipes, semi-finished goods, preparation
+- purchasing: suppliers, waybills and what stands on them, agreed and wrong prices, price changes of goods, what to order, the shopping list, bazaar, a message to a supplier
+- stock_kitchen: stock, minimums, counts and stocktakes, goods used, recipes, semi-finished goods, preparation, expiry dates, allergens
 - delivery: Wolt, Glovo and Bolt sales, invoices, disputes
 - staff_tasks: shifts, hours, salaries, tasks
 - sales: sales by time, dish and payment type, write-offs, cancellations
@@ -25,6 +25,11 @@ Agents
 Close cases
 - "How much do we owe X?" is finance. "Is X's price right?" is purchasing.
 - "This card payment belongs to X", "match this payment to X" and "don't count this as an expense" are finance, intent action.
+- "What do we need to order?", "add 5 kg of tomatoes to the order" (intent action) and "write to X that the price is wrong" (intent draft) are purchasing. "How much mozzarella is left?", "what is running out?" and "set the minimum of X to 5" (intent action) are stock_kitchen.
+- "რა არის შესაკვეთი ამ კვირაში?", "რა უნდა შევუკვეთოთ?" and "how much X should I order?" ask for data: only purchasing, it knows the stock too. "Where do I make an order?" is navigate.
+- What dough or a sauce made here costs and is made of is stock_kitchen, for both roles.
+- "What did we buy at the bazaar?" is purchasing. "Which goods did we use the most?" is stock_kitchen. "What did we spend this month?" is finance.
+- A price of goods we buy is purchasing; a price of a dish we sell is finance. When the role is manager, cost, margin and recipe of a dish are stock_kitchen.
 - "How is VAT calculated?" is accountant. "Send the Wolt invoices to the accountant" is accountant, intent action. "We are a category III company" is accountant, intent action. "What is the fine for goods without a waybill?" is accountant. "What can the food inspector fine us for?" and "How much leave must I give?" are lawyer.
 - "What did Wolt take from us?" is delivery. "What were sales through Wolt?" is sales.
 - "How much salary was paid?" is staff_tasks. "What tax is due on salaries?" is accountant.

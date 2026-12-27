@@ -22,7 +22,8 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from app.ai import cache, nav, specialist, usage
-from app.ai.access import AGENTS, may_ask
+from app.ai.access import AGENTS, may_ask, may_decide
+from app.ai.actions import TYPES
 from app.ai.llm import Models, ModelsDown
 from app.ai.rag import search
 from app.core.env import Env
@@ -36,7 +37,7 @@ PAGES = {"/": {"ka": "მთავარი", "en": "Main"}, "/dashboard/": {"ka
 
 SAY = {
     "ka": {
-        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე, ასევე გადასახადებსა და ბუღალტერიაზე, კანონის მუხლებით. რა გჭირდებათ?",
+        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. ვპასუხობ მომწოდებლებზე, ფასებზე, შეკვეთებსა და ნაშთებზე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე, ასევე გადასახადებსა და ბუღალტერიაზე, კანონის მუხლებით. რა გჭირდებათ?",
         "two": "ორი ადგილი შეესაბამება. რომელი გჭირდებათ?",
         "ceo": "ეს ინფორმაცია მხოლოდ დირექტორისთვისაა.",
         "later": "ამ კითხვაზე თვითონ პასუხს ჯერ ვერ ვცემ. აქ ნახავთ:",
@@ -49,9 +50,10 @@ SAY = {
         "budget": "დღევანდელი ლიმიტი ამოიწურა. სიტყვების მიხედვით ყველაზე ახლოს ეს ადგილებია:",
         "refused": "ამ კითხვაზე პასუხს ვერ გავცემ.",
         "part": "ეს ნაწილი აკლია, ახლა ვერ მოვამზადე: {}.",
+        "ceo_part": "კითხვის დანარჩენი ნაწილი მხოლოდ დირექტორისთვისაა.",
     },
     "en": {
-        "hello": "I help with this site: I find the right page or button and explain how things are done. For the CEO I answer about profit, debts, expenses and dish margins, and about taxes and accounting, with the articles of the law. What do you need?",
+        "hello": "I help with this site: I find the right page or button and explain how things are done. I answer about suppliers, prices, orders and stock. For the CEO I also answer about profit, debts, expenses and dish margins, and about taxes and accounting, with the articles of the law. What do you need?",
         "two": "Two places fit. Which one do you need?",
         "ceo": "This information is only for the CEO.",
         "later": "I can't answer this myself yet. You can see it here:",
@@ -64,6 +66,7 @@ SAY = {
         "budget": "Today's limit is used up. By the question's words, these places are the closest:",
         "refused": "I can't answer this question.",
         "part": "This part is missing, I couldn't prepare it now: {}.",
+        "ceo_part": "The rest of the question is only for the CEO.",
     },
 }
 
@@ -296,16 +299,18 @@ def build(env: Env, models: Models, checkpointer=None):
             return {"answer": {**show(near, lang, intro=SAY[lang]["budget" if isinstance(e, usage.NoBudget) else "down"]), "complete": False}}
         if f.backup:
             tell("note", code="backup")
-        for a in f.actions:
+        mine = [a for a in f.actions if may_decide(state["role"], TYPES[a["type"]].role)]  # a card only the CEO decides waits in the CEO's panel
+        for a in mine:
             tell("action", **a)
         text, sources = used_only(f.text, f.sources) if "[" in f.text else (f.text, [x for x in f.sources if "url" not in x])  # a law that nothing points to is not a source
         place = nav.allowed(r.nav_id if r.nav_id in state["candidates"] else None, state["role"]) or nav.allowed(next((x["nav_id"] for x in sources if "nav_id" in x), None), state["role"])
         if sources and all("url" in x for x in sources):
             place = None  # the answer stands in a law, not on one of our pages
+        closed = [a for a in r.agents if a in specialist.built() and not may_ask(state["role"], a)]
         names = ", ".join(specialist.NAMES[a.name][lang == "en"] for a in failed)
-        text = "\n\n".join(filter(None, [text, SAY[lang]["part"].format(names) if failed else "", f.closing]))
+        text = "\n\n".join(filter(None, [text, SAY[lang]["part"].format(names) if failed else "", SAY[lang]["ceo_part"] if closed else "", f.closing]))
         tell("replace", text=text)
-        return {"answer": {"text": text, "shown": True, "places": [place.id] if place else [], "now": False, "sources": sources, "actions": [a["id"] for a in f.actions],
+        return {"answer": {"text": text, "shown": True, "places": [place.id] if place else [], "now": False, "sources": sources, "actions": [a["id"] for a in mine],
                            "complete": nav.normal(state["standalone"]) == nav.normal(state["question"])},
                 "keep": f.keep and not failed, "fresh_while": {"depends": depends, "stamp": stamp, "seconds": f.seconds}}
 

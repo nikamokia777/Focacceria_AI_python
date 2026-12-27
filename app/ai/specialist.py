@@ -206,7 +206,7 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
                 line = None  # the rest waits for the correction
             else:
                 shown = shown or bool(whole.strip())
-                _tell("text", text=tidy(whole, len(f.sources)) + "\n")
+                _tell("text", text=no_false_card(tidy(whole, len(f.sources)), f.actions) + "\n")
 
     def known() -> None:
         f.data = [json.dumps(x, ensure_ascii=False) for x in seen.values() if "passages" not in x.get("data", {})] + [k for k in seen if not k.startswith('["search_rules"')]
@@ -238,7 +238,7 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
                 await on_text(None)
             line = ""
             t.add(reply.model, reply.message, await asyncio.gather(*(one(c) for c in reply.message.tool_calls)))
-        text = with_marks(tidy(text, len(f.sources)))
+        text = with_marks(no_false_card(tidy(text, len(f.sources)), f.actions))
         bad = bad_in(text) if text else []
         if bad:
             _tell("status", text_ka="ვამოწმებ პასუხს…" if laws else "ვამოწმებ რიცხვებს…", text_en="Checking the numbers…")
@@ -246,7 +246,7 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
             t.say("These numbers are not in the results: " + ", ".join(bad) + ". Write the whole reply again. Copy numbers exactly as they stand in the results; do not round, count or calculate. "
                   "Leave out what you can't copy. " + ("Every article, rate, limit and deadline of a law needs, in the same line, the marker of the passage it stands in. " if laws else "") + "Do not mention this correction.")
             reply = await models.ask(agent.model, agent.name, t.for_model, user_id=user.id, effort=agent.effort, max_tokens=6000, tools=schemas, last=True)
-            text = "" if reply.refused else with_marks(tidy(reply.text, len(f.sources)))
+            text = "" if reply.refused else with_marks(no_false_card(tidy(reply.text, len(f.sources)), f.actions))
             bad = bad_in(text)
     except Exception as e:
         if not facts:
@@ -263,8 +263,24 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
     return f
 
 
+CARD = re.compile(r"ბარათ\w*[^.!?\n]{0,60}(?:მზად|ელის|ელოდ|დასამტკიც|დამტკიც|დასტურ|დაადასტურ)|(?:მზად\w*|ელოდ\w*|ელის)\s+(?:დასამტკიცებლ|დამტკიცებ|დადასტურებ|დასტურ)|\b(?:waits|waiting) for (?:your |an? )?approval|\bcard (?:is|was|has been) (?:ready|made|prepared)", re.I)
+
+
+def no_false_card(text: str, actions: list) -> str:
+    """No card was made: a sentence that says so is taken out."""
+    if actions or not CARD.search(text):
+        return text
+    lines = [" ".join(x for x in re.split(r"(?<=[.!?])\s+", line) if not CARD.search(x)) for line in text.split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
 def tidy(text: str, sources: int) -> str:
     """Only what the panel can show, and only markers of sources that exist."""
+    text = re.sub("[\u1c90-\u1cbf]", lambda m: m[0].lower(), text)  # Georgian has no capital letters at the beginning of a sentence
+    lines = text.rstrip().split("\n")  # a list of sources at the end: the panel has its own
+    while len(lines) > 1 and re.match(r"\[\d+\][ \t]*\w", lines[-1]) and re.search(r"\[\d+\]", "\n".join(x for x in lines[:-1] if not re.match(r"\[\d+\]", x))):
+        lines = "\n".join(lines[:-1]).rstrip().split("\n")
+    text = "\n".join(lines)
     text = re.sub(r"^#{1,6}\s+(.+)$", r"**\1**", text, flags=re.M)
     text = re.sub(r"\[(\d+(?:\s*,\s*\d+)+)\]", lambda m: "".join(f"[{n.strip()}]" for n in m[1].split(",")), text)
     return re.sub(r"\s*\[(\d+)\]", lambda m: m[0] if 1 <= int(m[1]) <= sources else "", text).strip()
@@ -292,7 +308,8 @@ def _closing(env: Env, agent: Agent, f: Finding, lang: str) -> str:
     return " ".join([SAY[lang][agent.closing], *([SAY[lang]["old"].format(".".join(reversed(old.split("-"))))] if late else [])])
 
 
-NAMES = {"finance": ("ფინანსები", "Finance"), "accountant": ("ბუღალტერია", "Accounting")}
+NAMES = {"finance": ("ფინანსები", "Finance"), "accountant": ("ბუღალტერია", "Accounting"), "purchasing": ("შესყიდვები", "Purchasing"),
+         "stock_kitchen": ("საწყობი და სამზარეულო", "Stock and kitchen")}
 
 
 async def together(env: Env, models: Models, found: list[tuple[Agent, Finding]], *, question: str, lang: str, user: Person) -> Finding:
@@ -316,7 +333,7 @@ async def together(env: Env, models: Models, found: list[tuple[Agent, Finding]],
                                                    HumanMessage(f"Language of the reply: {LANGUAGES[lang]}\n\nQuestion:\n{question}\n\n{findings}")], user_id=user.id, max_tokens=3000)
     except (ModelsDown, NoBudget):
         return f
-    text = "" if reply.refused else marked(tidy(reply.text, len(f.sources)), f, question, today(env))
+    text = "" if reply.refused else marked(no_false_card(tidy(reply.text, len(f.sources)), f.actions), f, question, today(env))
     if text and not problems(text, f, question, today(env)):
         f.text = text
     return f

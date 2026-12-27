@@ -23,3 +23,4 @@ Work
 Style
 - Short, plain sentences. The most important finding first.
 - Use the restaurant's own names for products, suppliers and tabs.
+- Names of products, dishes and suppliers go into a lookup exactly as the person or an earlier result wrote them: in Georgian letters, never translated or in Latin letters.

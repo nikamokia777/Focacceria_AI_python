@@ -2,13 +2,14 @@
 ready result; a model only chooses the tool and explains what came back.
 
 Every result has the same form:
-  {"ok": true, "data": {…}, "source": {label_ka, label_en, nav_id}, "as_of": "…", "period": {from, to}, "warnings": [...]}
+  {"ok": true, "data": {…}, "source": {label_ka, label_en, nav_id}, "as_of": "…", "period": {from, to, days}, "warnings": [...]}
   {"ok": false, "reason": "…"}      a source that doesn't answer is never shown as zero
 
-No tool sends, syncs or changes anything. The two that prepare a decision (app/ai/tools/actions.py) only make a card for a person.
+No tool sends, syncs or changes anything. The ones that prepare a decision (app/ai/tools/actions.py) only make a card for a person.
 What each tool sends to Google and Anthropic is listed in docs/ai-data-sent.md: change both together.
 """
 
+from datetime import date
 import asyncio
 import logging
 import re
@@ -111,18 +112,29 @@ def _alike(q: str, w: str) -> bool:
     return same >= 3 and (same == short and short >= 4 or same / long >= 0.7)
 
 
+def _bones(w: str) -> str:
+    """The word without vowels, v and double letters (burrata = ბურატა): „პომიდვრის" and „პომიდორი" lose a vowel in some forms, the rest stays."""
+    return re.sub("[aeiouv]", "", re.sub(r"(.)\1", r"\1", w))
+
+
+def _same_bones(q: str, w: str) -> bool:
+    short, long = sorted((_bones(q), _bones(w)), key=len)
+    return len(short) >= 3 and long.startswith(short) and len(long) - len(short) <= 2 and q[:2] == w[:2]
+
+
 def closest(query: str, names: list[str]) -> list[str]:
     """The names a person may mean, in Georgian or Latin letters and in any case; [] when nothing is near."""
     k = name_key(query)
     exact = [n for n in names if same_key(k, name_key(n))]
     if exact or not k.wl:
         return exact
-    scored = []
-    for n in names:
-        words = name_key(n).wl
-        scored.append((sum(any(_alike(q, w) for w in words) for q in k.wl) / len(k.wl), n))
-    best = max((s for s, _ in scored), default=0)
-    return [n for s, n in scored if s == best] if best >= 0.5 else []
+    words = {n: name_key(n).wl for n in names}
+    for alike in (_alike, _same_bones):  # the second only when the first finds nothing
+        scored = [(sum(any(alike(q, w) for w in words[n]) for q in k.wl) / len(k.wl), n) for n in names]
+        best = max((s for s, _ in scored), default=0)
+        if best >= 0.5:
+            return [n for s, n in scored if s == best]
+    return []
 
 
 # ── running one ──────────────────────────────────────────────────────────────
@@ -157,23 +169,41 @@ async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | No
         return {"ok": False, "reason": f"the source of „{place}“ did not answer ({type(e).__name__}). The numbers are unknown, not zero."}, None
     p = nav.places()[tool.nav_id]
     out = {"ok": True, "data": safe(r.data), "source": {"label_ka": p.title.ka, "label_en": p.title.en, "nav_id": p.id}, "as_of": r.as_of or local_time(env),
-           "period": {"from": r.period[0], "to": r.period[1]} if r.period else None, "warnings": [safe(w) for w in r.warnings]}
+           "period": _period(r.period), "warnings": [safe(w) for w in r.warnings]}
     return out, r
 
 
 def by_name() -> dict[str, Tool]:
-    from app.ai.tools import actions, documents, finance, menu, rules
+    from app.ai.tools import actions, documents, finance, menu, purchasing, rules, stock
 
-    return {t.name: t for m in (finance, menu, documents, rules, actions) for t in m.TOOLS}
+    return {t.name: t for m in (finance, menu, documents, rules, purchasing, stock, actions) for t in m.TOOLS}
+
+
+def _period(p: tuple[str, str] | None) -> dict | None:
+    if not p:
+        return None
+    try:
+        return {"from": p[0], "to": p[1], "days": (date.fromisoformat(p[1]) - date.fromisoformat(p[0])).days + 1}
+    except ValueError:  # whole months
+        return {"from": p[0], "to": p[1]}
+
+
+def _plain_schema(v, defs: dict):
+    """Without what models don't need, and with nested forms written out in place."""
+    if isinstance(v, list):
+        return [_plain_schema(x, defs) for x in v]
+    if not isinstance(v, dict):
+        return v
+    if "$ref" in v:
+        v = {**defs[v["$ref"].rsplit("/", 1)[1]], **{k: x for k, x in v.items() if k != "$ref"}}
+    if "anyOf" in v:  # "text or nothing" → an optional text
+        v = {**next(o for o in v["anyOf"] if o.get("type") != "null"), **{k: x for k, x in v.items() if k != "anyOf"}}
+    out = {k: _plain_schema(x, defs) for k, x in v.items() if k not in ("title", "default", "pattern", "additionalProperties", "properties")}
+    return out | ({"properties": {k: _plain_schema(x, defs) for k, x in v["properties"].items()}} if "properties" in v else {})
 
 
 def schema(t: Tool) -> dict:
     """The tool as a model sees it."""
     p = t.args.model_json_schema()
-    fields = {}
-    for k, v in p.get("properties", {}).items():
-        v = {x: y for x, y in v.items() if x not in ("title", "default", "pattern")}
-        if "anyOf" in v:  # "text or nothing" → an optional text
-            v = {**next({x: y for x, y in o.items() if x != "pattern"} for o in v["anyOf"] if o.get("type") != "null"), **{x: y for x, y in v.items() if x != "anyOf"}}
-        fields[k] = v
-    return {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": {"type": "object", "properties": fields, "required": p.get("required", [])}}}
+    form = _plain_schema(p, p.get("$defs", {}))
+    return {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": {"type": "object", "properties": form.get("properties", {}), "required": form.get("required", [])}}}

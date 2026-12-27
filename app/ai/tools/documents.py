@@ -91,5 +91,5 @@ TOOLS = [
     Tool("documents_list", "Reports and invoices of Wolt, Glovo and Bolt that came by email: which are saved, sent to the accountant, or waiting.", DocsArgs, documents_list, "dashboard.documents",
          ("ვნახულობ დოკუმენტებს…", "Looking at the documents…"), depends=(docs.INDEX_KEY, docs.SEND_KEY, docs.SENT_KEY)),
     Tool("waybills_month", "Suppliers' waybills of one month from rs.ge: confirmed, not confirmed and rejected, amounts by supplier, and the list of the ones not confirmed.", WaybillArgs, waybills_month,
-         "dashboard.debts", ("ვნახულობ ზედნადებებს…", "Looking at the waybills…"), depends=(waybills.KEY,)),
+         "dashboard.debts", ("ვნახულობ ზედნადებებს…", "Looking at the waybills…"), "manager", (waybills.KEY,)),
 ]

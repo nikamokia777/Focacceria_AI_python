@@ -11,13 +11,13 @@
 const STR = {
   ka: {
     name: "ასისტენტი", open: "ასისტენტის გახსნა", close: "დახურვა", fresh: "ახალი საუბარი", past: "წინა საუბრები", big: "გადიდება", small: "დაპატარავება",
-    hello: "რა გჭირდებათ?", hint: "ვიპოვი საჭირო გვერდს ან ღილაკს და გაჩვენებთ.", ph: "დაწერეთ კითხვა", send: "გაგზავნა", stop: "გაჩერება", back: "უკან",
-    try: ["სად დავამატო ახალი პროდუქტი?", "სად ჩანს ხარჯები?", "როგორ დავამტკიცო ზედნადები?", "სად არის Wolt-ის ინვოისები?"],
-    hint_ceo: "ვპასუხობ მოგებაზე, ვალებზე, ხარჯებზე, კერძების მარჟაზე, გადასახადებსა და შრომის კანონზე. ვიპოვი საჭირო გვერდსაც.",
+    hello: "რა გჭირდებათ?", hint: "ვპასუხობ მომწოდებლებზე, ფასებზე, შეკვეთებსა და ნაშთებზე. ვიპოვი საჭირო გვერდს ან ღილაკსაც.", ph: "დაწერეთ კითხვა", send: "გაგზავნა", stop: "გაჩერება", back: "უკან",
+    try: ["რა არის შესაკვეთი ამ კვირაში?", "რომელმა მომწოდებელმა დაგვიწერა არასწორი ფასი?", "რა ვადა იწურება პირველი?", "სად დავამატო ახალი პროდუქტი?"],
+    hint_ceo: "ვპასუხობ მოგებაზე, ვალებზე, ხარჯებზე, კერძების მარჟაზე, გადასახადებზე, შრომის კანონზე, ფასებზე, შეკვეთებსა და ნაშთებზე. ვიპოვი საჭირო გვერდსაც.",
     try_ceo: ["რომელ კერძს აქვს ყველაზე პატარა მარჟა და რატომ?", "ამ თვის მოგება რამდენია და რა ამცირებს?", "რამდენი გვმართებს მომწოდებლების?", "როდემდე უნდა გადავიხადოთ დღგ?", "სად დავამატო ახალი პროდუქტი?"],
     think: "ვფიქრობ…", left: n => `დარჩა ${n} სიმბოლო`, sources: "წყაროები", good: "კარგი პასუხია", bad: "ცუდი პასუხია", thanks: "გმადლობთ", why: "რა იყო არასწორი?", tell: "გაგზავნა",
     go: x => x, wait: "გასამტკიცებელია", yes: "დამტკიცება", no: "უარყოფა", until: x => `ძალაშია ${x}-მდე`,
-    done: x => `დამტკიცებულია: ${x}`, refused: x => `უარყოფილია: ${x}`, none: "საუბრები ჯერ არ არის", del: "საუბრის წაშლა", del_ask: "წაიშალოს ეს საუბარი?",
+    done: x => `დამტკიცებულია: ${x}`, refused: x => `უარყოფილია: ${x}`, expired: () => "ვადა გაუვიდა, არაფერი შეცვლილა.", changed: () => "არ შესრულდა: მონაცემები ამასობაში შეიცვალა. მკითხეთ თავიდან.", failed: () => "ვერ შესრულდა. შეამოწმეთ გვერდზე.", none: "საუბრები ჯერ არ არის", del: "საუბრის წაშლა", del_ask: "წაიშალოს ეს საუბარი?",
     cost: "ასისტენტის ხარჯი", cost_month: "ამ თვეში", day: "დღე", n: "კითხვა", usd: "ღირს", stopped: "პასუხი გაჩერებულია.", again: "თავიდან",
     lost: "ეს ადგილი გვერდზე ახლა არ ჩანს. სწორ ჩანართში ხართ.", leave: "ფორმაში შეუნახავი ტექსტია. გადავიდეთ და დაიკარგოს?",
     e_net: "პასუხი ვერ მოვიდა. შეამოწმეთ ინტერნეტი.", e_limit: "ძალიან ბევრი კითხვაა. სცადეთ 5 წუთში.", e_budget: "დღევანდელი ლიმიტი ამოიწურა. გვერდების პოვნა ისევ მუშაობს.",
@@ -27,13 +27,13 @@ const STR = {
   },
   en: {
     name: "Assistant", open: "Open the assistant", close: "Close", fresh: "New chat", past: "Earlier chats", big: "Expand", small: "Make smaller",
-    hello: "What do you need?", hint: "I'll find the right page or button and show it to you.", ph: "Write a question", send: "Send", stop: "Stop", back: "Back",
-    try: ["Where do I add a new product?", "Where can I see expenses?", "How do I approve a waybill?", "Where are the Wolt invoices?"],
-    hint_ceo: "I answer about profit, debts, expenses, dish margins, taxes and labour law. I also find the right page.",
+    hello: "What do you need?", hint: "I answer about suppliers, prices, orders and stock. I also find the right page or button.", ph: "Write a question", send: "Send", stop: "Stop", back: "Back",
+    try: ["What do we need to order this week?", "Which supplier charged a wrong price?", "What expires first?", "Where do I add a new product?"],
+    hint_ceo: "I answer about profit, debts, expenses, dish margins, taxes, labour law, prices, orders and stock. I also find the right page.",
     try_ceo: ["Which dish has the smallest margin and why?", "What is this month's profit and what lowers it?", "How much do we owe suppliers?", "By when must we pay VAT?", "Where do I add a new product?"],
     think: "Thinking…", left: n => `${n} characters left`, sources: "Sources", good: "Good answer", bad: "Bad answer", thanks: "Thank you", why: "What was wrong?", tell: "Send",
     go: x => `Open ${x}`, wait: "Waiting for approval", yes: "Approve", no: "Reject", until: x => `Valid until ${x}`,
-    done: x => `Approved: ${x}`, refused: x => `Rejected: ${x}`, none: "No chats yet", del: "Delete this chat", del_ask: "Delete this chat?",
+    done: x => `Approved: ${x}`, refused: x => `Rejected: ${x}`, expired: () => "It ran out, nothing was changed.", changed: () => "Not done: the data changed meanwhile. Ask me again.", failed: () => "It didn't work. Check the page.", none: "No chats yet", del: "Delete this chat", del_ask: "Delete this chat?",
     cost: "Assistant cost", cost_month: "This month", day: "Day", n: "Questions", usd: "Cost", stopped: "The answer was stopped.", again: "Try again",
     lost: "This place is not visible on the page right now. You are on the right tab.", leave: "A form has unsaved text. Leave and lose it?",
     e_net: "No answer came. Check the internet connection.", e_limit: "Too many questions. Try again in 5 minutes.", e_budget: "Today's limit is used up. Finding pages still works.",
@@ -234,7 +234,7 @@ function drawAction(a) {
     el("dl", null, (a.rows || []).map(r => el("div", null, el("dt", null, r["label_" + lang] || r.label_ka), el("dd", null, r.before && el("s", null, r.before), el("b", null, r.after))))),
     a.error && el("div.as-note.bad", { role: "alert" }, s("e_other")),
     a.status === "pending" ? el("div.as-btns", null, el("button.yes", { type: "button", onclick: e => decide(true, e) }, s("yes")), el("button", { type: "button", onclick: e => decide(false, e) }, s("no")))
-      : el("div.as-done" + (a.status === "rejected" ? ".no" : ""), { role: "status" }, s(a.status === "rejected" ? "refused" : "done")(a.decided || "")));
+      : el("div.as-done" + (a.status === "done" || a.status === "approved" ? "" : ".no"), { role: "status" }, s({ rejected: "refused", expired: "expired", failed: a.reason === "changed" ? "changed" : "failed" }[a.status] || "done")(a.decided || "")));
 }
 
 const title = x => el("h3.as-title", null, button("as-ib", "back", s("back"), () => setView("chat")), x);

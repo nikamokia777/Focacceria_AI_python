@@ -135,7 +135,8 @@ ARGS = {"money_spent": {"from_day": "2026-01-01", "to_day": "2026-12-31"}, "dish
         "propose_expense_mark": {"ref": "p00000000", "date": "2026-12-01", "counts": False}}
 
 
-@pytest.mark.parametrize("name", [n for n in tools.by_name() if n != "search_rules"])  # that one needs PostgreSQL: test_accountant.py
+# search_rules needs PostgreSQL: test_accountant.py. The tools the manager may use too: test_purchasing_stock.py
+@pytest.mark.parametrize("name", [n for n, t in tools.by_name().items() if t.role == "ceo" and n != "search_rules"])
 async def test_every_tool_answers_the_ceo_and_refuses_the_manager(shop, name):
     out, _ = await look(shop, name, MANAGER, **ARGS.get(name, {}))
     assert out == {"ok": False, "reason": "access denied: this is only for the CEO"}
@@ -297,7 +298,7 @@ def _user():
 
 
 def test_agents_file_is_right_and_the_tools_fit_a_models_form():
-    assert set(specialist.built()) == {"finance", "accountant"}
+    assert set(specialist.built()) == {"finance", "accountant", "purchasing", "stock_kitchen"}
     for t in tools.by_name().values():
         s = tools.schema(t)["function"]
         assert len(s["description"]) > 30 and "anyOf" not in json.dumps(s)

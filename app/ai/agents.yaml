@@ -14,3 +14,12 @@ accountant:
   company: true
   closing: accountant
   tools: [search_rules, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, propose_send_documents, propose_company_category]
+purchasing:
+  model: smart
+  first: fast
+  effort: low
+  tools: [agreed_prices, wrong_prices, price_changes, waybill_goods, current_order, order_suggestion, bazaar_purchases, waybills_month, propose_order_lines, propose_base_price]
+stock_kitchen:
+  model: fast
+  effort: low
+  tools: [stock_levels, stock_item, stocktake_differences, goods_used, semi_finished, kitchen_plan, dish_cost, menu_margins, order_suggestion, propose_stock_minimum, propose_check_task, propose_order_lines]

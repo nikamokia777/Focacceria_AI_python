@@ -1,12 +1,13 @@
 """A made-up restaurant for tests and for trying the specialists with real models: no real name, account or amount.
-fill() writes it into an EMPTY database, in the form the services keep it, as if Syrve and the banks had just been read."""
+fill() writes it into an EMPTY database, in the form the services keep it, as if Syrve and the banks had just been read.
+usage() and usage_detail() answer in place of Syrve for the goods used between any two days."""
 
 from datetime import UTC, date, datetime, timedelta
 
 from app.core.clock import today
 from app.core.env import Env
 from app.core.js import ms
-from app.services import menu
+from app.services import menu, mystorage, stock, store
 
 DAY = datetime(2026, 12, 25, 12, tzinfo=UTC)
 OUR = "GE11BG0000000000000001"
@@ -25,6 +26,72 @@ DISHES = {"d1": ("ტრიუფელის სენდვიჩი", "სე
           "d8": ("სალათი ბურატათი", "სალათები", 27, 44, {"burrata": 1, "tomato": 0.15, "rocket": 0.04, "oil": 0.015}),
           "d9": ("წყალი", "სასმელები", 3, 310, {"water": 1}), "d10": ("ესპრესო", "სასმელები", 6, 520, {"coffee": 0.009})}
 DOUGH = {"flour": 0.62, "oil": 0.03}
+# ── the warehouse. item: MyStorage now, Syrve now, minimum
+STOCK = {"flour": (38, 41.5, 25), "burrata": (14, 14, 20), "prosciutto": (3.2, 4.1, 2), "truffle": (0.35, 0.35, 0.5), "tomato": (6.5, 9, 5), "mozzarella": (5.4, 5.4, 6), "chicken": (11, 10.2, None),
+         "salami": (4.5, 4.5, 2), "oil": (7.5, 7.5, 5), "rocket": (-0.4, 0.6, 1), "tuna": (2, 2, None), "water": (96, 96, 48), "coffee": (5.2, 5.2, 3), "dough": (6.4, 0, None)}
+# product of PriceCheck: item, name, supplier, size, net size, its unit, agreed price
+PRODUCTS = {1: ("flour", "ფქვილი 00", "შპს ნიკალა", "25 კგ", 25, "კგ", 60), 2: ("burrata", "ბურატა 125გ", "შპს ლაქტარი", "ცალი", 1, "ც", 7.8), 3: ("mozzarella", "მოცარელა ფიორდილატე", "შპს ლაქტარი", "2.5 კგ", 2.5, "კგ", 60),
+            4: ("mozzarella", "მოცარელა ბლოკი", "შპს გემო პლიუსი", "1 კგ", 1, "კგ", 26.5), 5: ("prosciutto", "პროშუტო კრუდო", "შპს გემო პლიუსი", "6.5 კგ", 6.5, "კგ", 507),
+            6: ("truffle", "ტრიუფელის პასტა", "შპს გემო პლიუსი", "0.5 კგ", 0.5, "კგ", 82.5), 7: ("tuna", "თინუსი კონსერვი", "შპს ნიკალა", "1.7 კგ", 1.7, "კგ", 78.2),
+            8: ("oil", "ზეითუნის ზეთი ექსტრა", "შპს ნიკალა", "5 ლ", 5, "ლ", 160), 9: ("salami", "სალიამი მილანო", "შპს გემო პლიუსი", "2 კგ", 2, "კგ", 84), 10: ("chicken", "ქათმის ფილე", "შპს ბოსტანი", "1 კგ", 1, "კგ", 17.5),
+            11: ("tomato", "პომიდორი", "ბაზარი", "კგ", 0, "კგ", 6), 12: ("rocket", "რუკოლა", "ბაზარი", "კგ", 0, "კგ", 38), 13: ("coffee", "ყავა მარცვალი", "შპს ნიკალა", "შეკვრა", 0, "კგ", 60),
+            14: ("water", "წყალი 0.5", "შპს ნიკალა", "ცალი", 1, "ც", 0.9)}
+# checked waybills: number, supplier, days ago, state, comment, [product, quantity, price, the agreed price then]
+CHECKED = [("0900000011", "400000103", 5, "rejected", "ფასი არ ემთხვევა", [(6, 4, 90, 82.5), (5, 1, 507, 507)]), ("0900000003", "400000101", 9, "approved", "", [(1, 4, 60, 60), (7, 2, 75, 78.2)]),
+           ("0900000005", "400000102", 12, "approved", "", [(3, 6, 64, 60), (2, 30, 7.8, 7.8)]), ("0900000012", "400000101", 20, "resolved", "ზეთი გაძვირდა", [(8, 3, 171, 160)]),
+           ("0900000004", "400000102", 41, "approved", "", [(3, 8, 57, 57), (2, 20, 7.5, 7.5)])]
+SELLERS = {"400000101": "შპს ნიკალა", "400000102": "შპს ლაქტარი", "400000103": "შპს გემო პლიუსი", "400000104": "შპს ბოსტანი"}
+WEEK = [0.8, 0.75, 0.8, 0.9, 1.2, 1.4, 1.15]  # Monday … Sunday
+WAREHOUSE_SINCE = 40  # days
+
+
+def _sold(day: date) -> dict[str, int]:
+    return {k: n for k, (*_, s, _) in DISHES.items() if (n := round(s / 30 * WEEK[day.weekday()]))}
+
+
+def _raw(dish: str) -> dict[str, float]:
+    """The raw goods of one portion: what Syrve writes off."""
+    out: dict[str, float] = {}
+    for k, q in DISHES[dish][4].items():
+        for x, y in ({i: q * n for i, n in DOUGH.items()} if k == "dough" else {k: q}).items():
+            out[x] = out.get(x, 0) + y
+    return out
+
+
+def _days(frm: str, to: str) -> list[date]:
+    a, b = date.fromisoformat(frm), date.fromisoformat(to)
+    return [a + timedelta(days=n) for n in range((b - a).days + 1)]
+
+
+def _out(frm: str, to: str) -> dict:
+    by, dish = {}, {}
+    for d in _days(frm, to):
+        dish[d.isoformat()] = _sold(d)
+        for k, n in _sold(d).items():
+            for i, q in _raw(k).items():
+                by.setdefault(i, {}).setdefault(d.isoformat(), [0, 0])[0] += n * q
+    return {"by": by, "dish": dish, "dishError": ""}
+
+
+async def usage(env: Env, frm: str, to: str) -> dict:
+    """In place of services.usage.fetch_usage."""
+    out = _out(frm, to)["by"]
+    items = [{"id": i, "name": GOODS[i][0], "unit": GOODS[i][1], "group": "პროდუქტები", "type": "GOODS", "qty": round(q, 3), "cost": round(q * GOODS[i][2], 2)}
+             for i, q in ((i, sum(x[0] for x in d.values())) for i, d in out.items())]
+    return {"from": frm, "to": to, "days": len(_days(frm, to)), "total": round(sum(i["cost"] for i in items), 2), "items": sorted(items, key=lambda i: -i["qty"])}
+
+
+async def usage_detail(env: Env, frm: str, to: str) -> dict:
+    """In place of services.usage.fetch_detail_data."""
+    dishes: dict = {}
+    for d in _days(frm, to):
+        for k, n in _sold(d).items():
+            for i, q in _raw(k).items():
+                x = dishes.setdefault(i, {}).setdefault(DISHES[k][0], [0, 0])
+                x[0], x[1] = x[0] + n * q, x[1] + n * q * GOODS[i][2]
+    day = date.fromisoformat("2026-12-25")
+    inv = [[num, (day - timedelta(days=ago)).isoformat(), PRODUCTS[p][0], q * PRODUCTS[p][4], price / PRODUCTS[p][4], q * price, ""] for num, _, ago, state, _, rows in CHECKED if state == "approved" for p, q, price, _ in rows]
+    return {"dishes": dishes, "inv": [x for x in inv if frm <= x[1] <= to], "dishError": "", "invError": ""}
 
 
 def _unit(pid: str) -> float:
@@ -106,7 +173,7 @@ async def fill(env: Env) -> None:
 
     # ── suppliers: waybills and payments
     start = ago(80)
-    sellers = {"400000101": "შპს ნიკალა", "400000102": "შპს ლაქტარი", "400000103": "შპს გემო პლიუსი", "400000104": "შპს ბოსტანი"}
+    sellers = SELLERS
     waybills = [("0900000001", "400000101", 1240.5, 62), ("0900000002", "400000101", 980, 33), ("0900000003", "400000101", 1105.25, 9), ("0900000004", "400000102", 640, 41),
                 ("0900000005", "400000102", 715.8, 12), ("0900000006", "400000103", 2300, 25), ("0900000007", "400000104", 310, 18)]
     by: dict = {}
@@ -124,3 +191,53 @@ async def fill(env: Env) -> None:
     rows = [[i, ago(n), t, rk, p] for i, n, t, rk, p in pay] + [["bog:5", ago(24), 230000, "c:GEMO PLUS", "card", ["3094", ago(24), "", "5411"], OUR]]
     for y in {r[1][:4] for r in rows}:
         await put("dash:bank:v2:" + y, [r for r in rows if r[1][:4] == y])
+    await _warehouse(env, day)
+
+
+async def _warehouse(env: Env, day: date) -> None:
+    def ago(n):
+        return (day - timedelta(days=n)).isoformat()
+
+    async def always(key, value):  # as if it had just been read from Syrve, also an hour later
+        await env.kv.put("dash:cache:" + key, {**value, "_at": ms() + 10**12})
+
+    to, t0 = day.isoformat(), ago(WAREHOUSE_SINCE)
+    for frm, end in ((t0, ago(1)), (ago(56), ago(1)), (to, to)):
+        await always(f"myout2:{frm}:{end}", _out(frm, end))
+    names = {**{k: (n, u) for k, (n, u, _) in GOODS.items()}, "dough": ("ფოკაჩის ცომი", "კგ")}
+    await always("semi-base1", {"products": {k: [n, k, "PREPARED" if k == "dough" else "GOODS", u, "", None] for k, (n, u) in names.items()} | {k: [d[0], k, "DISH", "პორცია", d[1], None] for k, d in DISHES.items()},
+                                "charts": {k: {"out": 1, "from": "2026-01-01", "writeoff": "ASSEMBLE", "items": [[i, q, q, q * (0.85 if k == "dough" else 1), None, None] for i, q in r.items()]}
+                                           for k, r in [("dough", DOUGH), *((k, d[4]) for k, d in DISHES.items())]}, "recipesError": "", "fields": {}})
+    await always("stock2", {"day": to, "asOf": to + "T12:00:00", "products": [[k, n, u, "ნახევარფაბრიკატი" if k == "dough" else "პროდუქტები"] for k, (n, u) in names.items()],
+                            "bal": {k: {"main": syrve} for k, (_, syrve, _) in STOCK.items()}, "stores": [{"id": "main", "name": "საწყობი"}], "inventories": [], "inventoryError": ""})
+    await env.kv.put(store.PRICES_KEY, [store.clean_product({"id": i, "type": "bazaar" if s == "ბაზარი" else "distributor", "name": n, "supplier": s, "unit": size, "netSize": net, "netUnit": u, "basePrice": price, "phone": "555 00 00 00"})
+                                        for i, (_, n, s, size, net, u, price) in PRODUCTS.items()])
+    await env.kv.put(stock.CFG_KEY, {"store": "", "items": {k: {**({"min": m} if m is not None else {}), "prods": [i for i, p in PRODUCTS.items() if p[0] == k]} for k, (_, _, m) in STOCK.items()}})
+    await env.kv.put(store.ORDER_KEY, {"items": [{"productId": 11, "qty": 5, "unit": "კგ", "comment": "", "status": "new", "by": "ნინო", "source": "telegram", "addedAt": ago(1) + "T09:00:00.000Z"},
+                                                 {"productId": 6, "qty": 2, "unit": "", "comment": "", "status": "sent", "sentAt": ago(1) + "T10:00:00.000Z", "by": "ნინო", "source": "app", "addedAt": ago(2) + "T09:00:00.000Z"}]})
+
+    def state(b, p):
+        return "ok" if b == p else "high" if p > b else "low"
+
+    await env.kv.put(store.LOG_KEY, [{"token": f"{i:08x}", "kind": "waybill", "number": num, "seller": SELLERS[tin], "sellerTin": tin, "total": f"{sum(q * p for _, q, p, _ in rows):.2f}", "date": ago(n), "by": "გიორგი", "comment": note,
+                                      "rows": [{"n": PRODUCTS[k][1], "c": "", "q": q, "u": "ცალი", "p": p, "b": b, "s": state(b, p)} for k, q, p, b in rows], "baseIds": [k for k, *_ in rows], "distributorPhone": "555 00 00 00",
+                                      "createdAt": ago(n) + "T08:00:00.000Z", "decidedAt": ago(n) + "T08:05:00.000Z", "status": st} for i, (num, tin, n, st, note, rows) in enumerate(CHECKED, 1)])
+
+    def entry(i, item, n, qty, **more):
+        return {"id": f"e{i}", "at": ago(n) + "T10:30", "by": "ნინო", "name": names[item][0], "rawQty": qty, "rawUnit": "კგ", "item": item, "qty": qty, **more}
+
+    await env.kv.put(mystorage.TG_KEY, {"buys": [entry(1, "tomato", 33, 20, total=110), entry(2, "tomato", 16, 25, total=150), entry(3, "tomato", 4, 22, total=143), entry(4, "rocket", 18, 4, total=148), entry(5, "rocket", 6, 5, total=205)],
+                                        "cooks": [entry(6 + n, "dough", n, 45, shelf=2, uses=[["flour", 27.9], ["oil", 1.35]]) for n in (9, 6, 3)] + [entry(20, "dough", 1, 12, shelf=2, uses=[["flour", 7.44], ["oil", 0.36]])]})
+    await env.kv.put(mystorage.SHELF_KEY, {"dough": 2})
+    # what was counted at the start is chosen so that today's count is the one written in STOCK
+    async def now_with(base):
+        await env.kv.put(mystorage.STATE_KEY, {"t0": t0, "base": base, "edits": {}})
+        return (await stock.build_stock(env))["items"]
+
+    base = {i["id"]: round(STOCK[i["id"]][0] - i["myRaw"], 3) for i in await now_with({k: 0 for k in STOCK if k != "dough"}) if i["id"] != "dough"}
+    left = {i["id"]: i["myRaw"] for i in await now_with(base)}
+    await env.kv.put(mystorage.STATE_KEY, {"t0": t0, "base": base, "edits": {"dough": [[ago(1) + "T21:00", round(STOCK["dough"][0] - left["dough"], 3), None, None, "დათვლა"]]}})
+    # item: counted, Syrve, MyStorage
+    counted = {"flour": (52, 55.5, 52), "prosciutto": (4.4, 5.3, 5.1), "mozzarella": (9.5, 9.5, 9.5), "burrata": (22, 22, 24), "oil": (11, 10, 10.4)}
+    await env.kv.put(mystorage.TAKES_KEY, [{"id": "t2", "at": ago(10) + "T22:00", "day": ago(10), "mode": "close", "b": ago(9), "file": "", "first": False, "rows": [[k, *names[k], *v] for k, v in counted.items()], "miss": [], "done": {}},
+                                           {"id": "t1", "at": t0 + "T09:00", "day": t0, "mode": "open", "b": t0, "file": "", "first": True, "rows": [[k, *names[k], v, v, None] for k, v in base.items()], "miss": [], "done": {}}])

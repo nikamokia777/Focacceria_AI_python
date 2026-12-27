@@ -9,7 +9,7 @@ MONTHS = ["იანვ|jan", "თებერვ|feb", "მარტ|mar(?:ch)?
 MONTH = "(?P<m>" + "|".join(MONTHS) + r")[^\W\d_]*\.?"
 SPACE = r"[ \u00a0\u202f\u2009]"
 NUMBER = re.compile(rf"\d{{1,3}}(?:{SPACE}\d{{3}})+(?:[.,]\d+)?(?!\d)|\d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?!\d)|\d{{1,3}}(?:\.\d{{3}})+,\d+(?!\d)|\d+(?:[.,]\d+)?")
-ONE = re.compile(r"\b1(?=\s*(?:კგ|გრ|ლიტრ|ლ\b|პორცი|ცალ|kg|l\b|portion|piece))")  # "for 1 kg" is not a finding
+ONE = re.compile(r"(?<![\d.,])1(?=\s*(?:კგ|გრ|ლიტრ|ლ\b|პორცი|ცალ|kg|l\b|portion|piece))")  # "for 1 kg" is not a finding
 
 
 def _values(s: str) -> set[float]:

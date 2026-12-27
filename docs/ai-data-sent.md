@@ -12,7 +12,10 @@ Only when somebody asks the assistant something. Nothing is sent by itself, and 
 | Accountant: choosing what to look up | Anthropic | the question, the last messages of this chat, the names of the tools, "LLC, VAT payer" and the size category |
 | Accountant: searching the laws | Google | the words to search for; the texts of the four laws (public; once, when they change) |
 | Accountant: the answer | Google | the same, and the results of the tools below |
-| A question for both | Anthropic | the two finished answers, to join them into one |
+| Purchasing: choosing what to look up | Anthropic | the question, the last messages of this chat, the names of the tools |
+| Purchasing: the answer | Google | the same, and the results of the tools below |
+| Stock and kitchen: the look-ups and the answer | Anthropic | the question, the last messages of this chat, the names of the tools and the results of the tools below |
+| A question for several | Anthropic | the finished answers, to join them into one |
 
 When one company doesn't answer, the other gets the same things instead.
 
@@ -40,6 +43,26 @@ It also uses `month_profit`, `profit_by_month`, `supplier_debts`, `money_spent` 
 | `documents_list` | Wolt, Glovo and Bolt reports: subject and date of the email, number of files, whether it was sent. Not the files, not the email's text, not the accountant's address |
 | `waybills_month` | suppliers' names, amounts and numbers of waybills of one month |
 | `propose_send_documents`, `propose_company_category` | which documents, or which category, stand on the card |
+
+## The tools of Purchasing, and of Stock and kitchen (for the CEO and the manager)
+
+| Tool | What its result holds |
+|---|---|
+| `agreed_prices` | products: name, supplier, agreed price, package. Not the supplier's phone |
+| `wrong_prices`, `waybill_goods` | from waybills checked in Telegram: supplier's name, waybill number, date, products, quantities, both prices, the comment. Not who checked it |
+| `price_changes` | first and last price of each product on checked waybills and at the bazaar |
+| `current_order` | products in the order, quantities, supplier, sent or not. Not who added them |
+| `order_suggestion` | stock, minimum, expected use, what is ordered already, the amount to order, its cost |
+| `bazaar_purchases` | what was bought at the bazaar, amounts and prices. Not who bought it |
+| `waybills_month` | as above |
+| `stock_levels`, `stock_item` | both counts, minimums, what came in and went out |
+| `stocktake_differences` | counted and expected amounts, the difference in GEL. Not who counted |
+| `goods_used` | goods used by the recipes of the sold dishes, their cost, the dishes that took them |
+| `semi_finished`, `kitchen_plan` | recipes and costs of semi-finished goods, what was cooked, expiry dates. Not who cooked |
+| `menu_margins`, `dish_cost` | as above; the manager gets them through Stock and kitchen |
+| `propose_order_lines`, `propose_base_price`, `propose_stock_minimum`, `propose_check_task` | what stands on the card |
+
+The manager gets no profit, supplier debts, bank data, salaries or contracts from the assistant. A card with an agreed price is shown to the CEO only, and only the CEO can approve it.
 
 A card for sending documents sends them only after the CEO's click, through the restaurant's own Gmail, only to the address written in the Documents tab.
 

@@ -1,4 +1,4 @@
-"""Asks the specialists questions with the real models, on the made-up restaurant (evals_sample.py). Used by evals_finance and evals_accountant.
+"""Asks the specialists questions with the real models, on the made-up restaurant (evals_sample.py). Used by evals_finance, evals_accountant and evals_stock.
 
 Only the keys of .env are used: the database is a temporary file or the one given, and no bank, Syrve, rs.ge, Gmail or Telegram can be reached.
 Checked: the right numbers and articles are in the answer, no other number is (check.py), the right words for what can't be known, the time and the cost.
@@ -21,7 +21,7 @@ from app.ai.graph import build, fresh
 from app.ai.llm import Models
 from app.ai.runtime import _load
 from app.ai.specialist import SAY, Person
-from app.ai.tools import by_name, call
+from app.ai.tools import by_name, call, stock
 from app.core.clock import today
 from app.core.config import Settings, get_settings
 from app.core.db import Database
@@ -50,7 +50,7 @@ async def _dig(env, path: str) -> str:
     return f"{v:g}" if v == int(v) else str(v)
 
 
-async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: bool, database: str = "") -> bool:
+async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: bool, database: str = "", role: str = "ceo") -> bool:
     real = get_settings()
     folder = Path(tempfile.mkdtemp())
     s = Settings(_env_file=None, DATABASE_URL=database or f"sqlite+aiosqlite:///{folder / 'sample.db'}", RUN_JOBS=False, AI_ENABLED=True, AI_DAILY_BUDGET_USD=50, PUBLIC_URL="https://sample.test",
@@ -68,6 +68,7 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
         return None
 
     cache.get = cache.put = nothing
+    stock.fetch_usage, stock.fetch_detail_data = evals_sample.usage, evals_sample.usage_detail
     _load(env)  # as the server does at its start
     graph, gate, good, times = build(env, Models(env)), asyncio.Semaphore(4), 0, []
     first: dict[int, float] = {}  # when the first words appeared
@@ -90,7 +91,7 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
         q, want = questions[i]
         async with gate:
             started, seen = time.monotonic(), []
-            state = fresh(question=q, lang="en" if q.isascii() else "ka", role="ceo", user_id=1, tab="", today=today(env))
+            state = fresh(question=q, lang="en" if q.isascii() else "ka", role=role, user_id=1, tab="", today=today(env))
             async for part in graph.astream(state, stream_mode=["custom", "values"], version="v2"):
                 if part["type"] == "custom":
                     seen.append(part["data"])
@@ -143,7 +144,7 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
     return good == len(times)
 
 
-def run(questions, database: str = "") -> None:
+def run(questions, database: str = "", role: str = "ceo") -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
-    sys.exit(0 if asyncio.run(main(questions, [int(x) for x in a if x.isdigit()], "--quiet" in a, database)) else 1)
+    sys.exit(0 if asyncio.run(main(questions, [int(x) for x in a if x.isdigit()], "--quiet" in a, database, role)) else 1)

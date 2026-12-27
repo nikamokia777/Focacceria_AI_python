@@ -170,7 +170,7 @@ async def _apart(env: Env, m: dict, one: dict, frm: str, to: str) -> tuple[dict,
 
 TOOLS = [
     Tool("menu_margins", "Dishes with price, cost, margin and portions sold, sorted: which earn the least or the most, in one menu group or the whole menu.", MarginArgs, menu_margins,
-         "dashboard.menu", ("ვადარებ კერძების მარჟას…", "Comparing the dishes' margins…")),
+         "dashboard.menu", ("ვადარებ კერძების მარჟას…", "Comparing the dishes' margins…"), "manager"),
     Tool("dish_cost", "One dish: its ingredients with their cost, and how its price and cost differ from the other dishes of its group. Use it to explain WHY a margin is low or high.", DishArgs, dish_cost,
-         "dashboard.menu", ("ვშლი კერძს ინგრედიენტებად…", "Taking the dish apart…")),
+         "dashboard.menu", ("ვშლი კერძს ინგრედიენტებად…", "Taking the dish apart…"), "manager"),
 ]

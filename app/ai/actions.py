@@ -6,7 +6,8 @@ same service function the page uses. No model runs in between. The first decisio
 Nothing here can send money, and nothing may be added that does.
 
 Each specialist's types come with that specialist: `task_create`, Finance's `debt_decision` and `expense_mark`, the Accountant's
-`docs_send` and `company_category` (all four CEO only).
+`docs_send` and `company_category` (all four CEO only), Purchasing's `order_lines` and `base_price_change` (the price: CEO only), Stock's
+`stock_minimum`. A text for a supplier is not an action: it stands in the answer, and a person sends it.
 """
 
 import logging
@@ -31,7 +32,7 @@ HOURS = 48
 
 
 class ActionError(Exception):
-    """code: not_found · forbidden · decided (somebody was first) · expired · unknown_type"""
+    """code: not_found · forbidden · decided (somebody was first) · expired · unknown_type · too_many"""
 
     def __init__(self, code: str, action: dict | None = None):
         super().__init__(code)
@@ -60,6 +61,7 @@ class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     assignee: str = Field("", max_length=80)
     due: date | None = None
+    check: bool = False  # shown on the Tasks tab with the mark "needs to check"
 
 
 async def _task_card(env: Env, p: TaskCreate) -> Card:
@@ -68,13 +70,13 @@ async def _task_card(env: Env, p: TaskCreate) -> Card:
         rows.append({"label_ka": "პასუხისმგებელი", "label_en": "Assignee", "after": p.assignee})
     if p.due:
         rows.append({"label_ka": "ვადა", "label_en": "Due", "after": p.due.strftime("%d.%m.%Y")})
-    return Card("ახალი დავალება", "New task", rows)
+    return Card("შესამოწმებელი", "To check", rows) if p.check else Card("ახალი დავალება", "New task", rows)
 
 
 async def _task_run(env: Env, p: TaskCreate, user: User) -> dict:
     from app.services.stock import add_task
 
-    return {"task": await add_task(env, p.title, user.name, p.assignee, p.due.isoformat() if p.due else "")}
+    return {"task": await add_task(env, p.title, user.name, p.assignee, p.due.isoformat() if p.due else "", "check" if p.check else "")}
 
 
 def _gel(x: float) -> str:
@@ -219,12 +221,125 @@ async def _category_run(env: Env, p: CompanyCategory, user: User) -> dict:
     return {"done": True}
 
 
+# ── order_lines: products in the shopping list ───────────────────────────────
+class OrderLine(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    product_id: int
+    name: str = Field(min_length=1, max_length=200)
+    supplier: str = Field("", max_length=120)
+    quantity: float = Field(gt=0, le=100_000)
+    unit: str = Field("", max_length=20)
+    comment: str = Field("", max_length=200)
+
+
+class OrderLines(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lines: list[OrderLine] = Field(min_length=1, max_length=30)
+
+
+def _qty(q, unit: str) -> str:
+    return f"{q or 0:g} {unit}".strip()
+
+
+async def _order_now(env: Env, p: OrderLines) -> dict:
+    """The products as they are named now, and their lines in the order: [quantity, unit, comment, sent or not]."""
+    from app.services.store import load_base_prices, load_order
+
+    ids = {x.product_id for x in p.lines}
+    return {"products": {str(x["id"]): x["name"] for x in await load_base_prices(env) if x["id"] in ids},
+            "order": {str(x["productId"]): [x.get("qty"), x.get("unit") or "", x.get("comment") or "", x.get("status") or "new"] for x in (await load_order(env))["items"] if x.get("productId") in ids}}
+
+
+async def _order_card(env: Env, p: OrderLines) -> Card:
+    have = (await _order_now(env, p))["order"]
+    rows = []
+    for x in p.lines:
+        label = x.name + (f" · {x.supplier}" if x.supplier else "")
+        old = have.get(str(x.product_id))
+        rows.append({"label_ka": label, "label_en": label, **({"before": _qty(old[0], old[1])} if old else {}), "after": _qty(x.quantity, x.unit) + (f" · {x.comment}" if x.comment else "")})
+    return Card("შეკვეთაში დამატება" if not have else "შეკვეთის შეცვლა", "Add to the order" if not have else "Change the order", rows)
+
+
+async def _order_run(env: Env, p: OrderLines, user: User) -> dict:
+    from app.services.store import apply_order_ops
+
+    await apply_order_ops(env, [{"op": "set", "productId": x.product_id, "qty": x.quantity, "unit": x.unit, "by": user.name, **({"comment": x.comment} if x.comment else {})} for x in p.lines])
+    return {"lines": len(p.lines)}
+
+
+# ── base_price_change: one product's agreed price ────────────────────────────
+class BasePrice(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    product_id: int
+    name: str = Field(min_length=1, max_length=200)
+    supplier: str = Field("", max_length=120)
+    price: float = Field(gt=0, le=100_000)
+
+
+async def _price_now(env: Env, p: BasePrice) -> dict:
+    from app.services.store import load_base_prices
+
+    x = next((x for x in await load_base_prices(env) if x["id"] == p.product_id), {})
+    return {"name": x.get("name"), "price": x.get("basePrice")}
+
+
+async def _price_card(env: Env, p: BasePrice) -> Card:
+    return Card("შეთანხმებული ფასის შეცვლა", "Change an agreed price", [
+        {"label_ka": "პროდუქტი", "label_en": "Product", "after": p.name}, *([{"label_ka": "მომწოდებელი", "label_en": "Supplier", "after": p.supplier}] if p.supplier else []),
+        {"label_ka": "ფასი", "label_en": "Price", "before": _gel((await _price_now(env, p))["price"] or 0), "after": _gel(p.price)}])
+
+
+async def _price_run(env: Env, p: BasePrice, user: User) -> dict:
+    """Only this product, inside the lock. The list's version goes up, so a page opened before can't write the old price back."""
+    from app.services.store import PRICES_KEY
+
+    def change(saved):
+        x = next((x for x in saved or [] if x.get("id") == p.product_id and x.get("name") == p.name), None)
+        if not x:
+            raise ValueError("the product is not in the list any more")
+        x["basePrice"] = p.price
+        return saved
+
+    await env.kv.save_from_page(PRICES_KEY, change, by=user.name)
+    return {"done": True}
+
+
+# ── stock_minimum ────────────────────────────────────────────────────────────
+class StockMinimum(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    item_id: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=200)
+    unit: str = Field("", max_length=20)
+    minimum: float = Field(ge=0, le=1_000_000)
+
+
+async def _minimum_now(env: Env, p: StockMinimum) -> dict:
+    from app.services.stock import load_cfg
+
+    return {"minimum": ((await load_cfg(env))["items"].get(p.item_id) or {}).get("min")}
+
+
+async def _minimum_card(env: Env, p: StockMinimum) -> Card:
+    old = (await _minimum_now(env, p))["minimum"]
+    return Card("ნაშთის მინიმუმი", "Stock minimum", [{"label_ka": p.name, "label_en": p.name, "before": "—" if old is None else _qty(old, p.unit), "after": _qty(p.minimum, p.unit)}])
+
+
+async def _minimum_run(env: Env, p: StockMinimum, user: User) -> dict:
+    from app.services.stock import update_stock
+
+    await update_stock(env, {"id": p.item_id, "min": p.minimum})
+    return {"done": True}
+
+
 TYPES: dict[str, Type] = {
     "task_create": Type(TaskCreate, "manager", _task_card, _task_run),
     "debt_decision": Type(DebtDecision, "ceo", _debt_card, _debt_run, _debt_now),
     "expense_mark": Type(ExpenseMark, "ceo", _mark_card, _mark_run, _mark_now),
     "docs_send": Type(DocsSend, "ceo", _docs_card, _docs_run, _docs_now),
     "company_category": Type(CompanyCategory, "ceo", _category_card, _category_run, _category_now),
+    "order_lines": Type(OrderLines, "manager", _order_card, _order_run, _order_now),
+    "base_price_change": Type(BasePrice, "ceo", _price_card, _price_run, _price_now),
+    "stock_minimum": Type(StockMinimum, "manager", _minimum_card, _minimum_run, _minimum_now),
 }
 
 
@@ -247,25 +362,29 @@ async def public(env: Env, a: Action) -> dict:
 
 
 async def propose(env: Env, user: User, kind: str, payload: dict) -> dict:
-    """Writes down a proposal. The same proposal by the same person on the same day is one card, not two."""
+    """Writes down a proposal. The same proposal by the same person on the same day is one card, not two, while it waits for a decision."""
     t = TYPES.get(kind)
     if not t:
         raise ActionError("unknown_type")
     p = t.fields.model_validate(payload)
     clean = p.model_dump(mode="json")
     card, before = await t.card(env, p), await t.current(env, p) if t.current else None
-    idem = digest("action", kind, clean, user.id, today(env))
-    a = Action(type=kind, payload=clean, summary_ka=card.summary_ka, summary_en=card.summary_en, rows=card.rows, before=before, required_role=t.role,
-               status="pending", created_by=user.id, created_at=now(), expires_at=now() + timedelta(hours=HOURS), idempotency_key=idem)
-    try:
-        async with env.db.sessions() as s, s.begin():
-            s.add(a)
-            await s.flush()
-            _note(s, a.id, "proposed", user.id, type=kind, payload=clean, before=before)
-    except IntegrityError:
-        async with env.db.sessions() as s:
-            a = (await s.execute(select(Action).where(Action.idempotency_key == idem))).scalar_one()
-    return await public(env, a)
+    for again in range(50):  # after a decision the same wish on the same day gets a new card
+        idem = digest("action", kind, clean, user.id, today(env), *([again] if again else []))
+        a = Action(type=kind, payload=clean, summary_ka=card.summary_ka, summary_en=card.summary_en, rows=card.rows, before=before, required_role=t.role,
+                   status="pending", created_by=user.id, created_at=now(), expires_at=now() + timedelta(hours=HOURS), idempotency_key=idem)
+        try:
+            async with env.db.sessions() as s, s.begin():
+                s.add(a)
+                await s.flush()
+                _note(s, a.id, "proposed", user.id, type=kind, payload=clean, before=before)
+            return await public(env, a)
+        except IntegrityError:
+            async with env.db.sessions() as s:
+                a = (await s.execute(select(Action).where(Action.idempotency_key == idem))).scalar_one()
+            if a.status == "pending" and utc(a.expires_at) > now() and a.before == before:
+                return await public(env, a)
+    raise ActionError("too_many")
 
 
 async def pending(env: Env, user: User) -> list[dict]:
