@@ -23,6 +23,7 @@ When one company doesn't answer, the other gets the same things instead.
 
 | Tool | What its result holds |
 |---|---|
+| `analyze` | only the result of a calculation (at most 30 rows). It is worked out on our server from: months, the apps' costs, fixed and variable costs, sales by day, hour and payment type, payments (salaries as one sum a day, without names), debts, and everything in `analyze_goods` |
 | `month_profit` | one month's income, food cost, write-offs, fixed and variable costs by name, what the delivery apps kept, profit. Salaries as one total, without people |
 | `profit_by_month` | the same totals for 12 months |
 | `supplier_debts` | suppliers' names, how much we owe, numbers, dates and amounts of unpaid waybills |
@@ -36,7 +37,7 @@ When one company doesn't answer, the other gets the same things instead.
 
 ## The Accountant's tools (only for the CEO)
 
-It also uses `month_profit`, `profit_by_month`, `supplier_debts`, `money_spent` and `left_to_pay` from above.
+It also uses `analyze`, `month_profit`, `profit_by_month`, `supplier_debts`, `money_spent` and `left_to_pay` from above.
 
 | Tool | What its result holds |
 |---|---|
@@ -49,6 +50,7 @@ It also uses `month_profit`, `profit_by_month`, `supplier_debts`, `money_spent` 
 
 | Tool | What its result holds |
 |---|---|
+| `analyze_goods` | only the result of a calculation (at most 30 rows), from: waybills and their products, agreed prices, the bazaar, stock, goods used, dishes, recipes, portions sold, write-offs, the apps' ratings. For the manager the money tables do not exist |
 | `agreed_prices` | products: name, supplier, agreed price, package. Not the supplier's phone |
 | `wrong_prices`, `waybill_goods` | from waybills checked in Telegram: supplier's name, waybill number, date, products, quantities, both prices, the comment. Not who checked it |
 | `price_changes` | first and last price of each product on checked waybills and at the bazaar |

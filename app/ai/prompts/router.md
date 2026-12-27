@@ -37,6 +37,7 @@ Close cases
 - "Which sandwich has the lowest margin and why?" is finance, intent data. "How many sandwiches were sold yesterday?" is sales.
 - A question that asks for a fact, a number, a reason or a comparison is data, also when it begins with "show me" or "მანახე". "რა არის აპების ხარჯი?", "ვალები?", "what are the fixed costs?" ask for the amount: data, with the agent who has it, never how_to.
 - A short follow-up ("და ოქტომბერში?", "აპების ხარჯი აბა?") keeps the kind of the question before it: after a question about numbers it asks for a number. Its agents are only those of the new subject.
+- A statistic, an average, a share, a trend, a comparison, a "what if" or "how is X connected with Y" over the restaurant's own numbers is data. Also "you calculate it", "შენ გამომითვალე", "დათვალე", "then work it out": the same subject and agents as before, and standalone_question says in full what has to be worked out. When such a question joins money or sales with other subjects, it is only finance (for a manager: stock_kitchen or purchasing).
 - Navigate is only for asking where a page is or to open it.
 - "Where do I add a product?" needs no agent, only nav_id. "Where do I …" and "I want to add …" are navigate; "How do I …" is how_to.
 

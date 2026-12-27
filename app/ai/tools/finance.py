@@ -262,22 +262,31 @@ class ExpenseArgs(Args):
 EX_KINDS = {"transfer": "bank transfer", "card": "card", "fee": "bank fee", "cash": "cash from the till"}
 
 
-async def money_spent(env: Env, a: ExpenseArgs, user) -> Result:
-    if a.from_day > a.to_day:
-        raise NotFound("from_day is after to_day")
-    r = await expenses.build_expenses(env, a.from_day, a.to_day)
-    rows = [x for x in r["rows"] if not x["off"] and x["kind"] in EX_KINDS]
+SALARIES = "ხელფასები"
+
+
+def payee(x: dict) -> str:
+    """Who got the money. A person's salary is not shown under the person's name."""
+    return SALARIES if SALARY.search(x["purpose"] or "") else x["toKa"] or x["to"] if x["kind"] == "card" else x["to"] or "?"
+
+
+def spent_rows(r: dict, frm: str) -> tuple[list[dict], list[str]]:
+    """The rows of build_expenses that count as spending, and what is missing among them."""
     warn = []
     if r["cash"]["error"]:
         warn.append("Cash payments could not be read from Syrve, so they are missing here (not zero).")
     if r["cash"]["pending"]:
         warn.append(f"Cash payments of {r['cash']['pending']} shifts are not read yet, so the cash is not complete.")
-    if r["bankFrom"] and a.from_day < r["bankFrom"]:
+    if r["bankFrom"] and frm < r["bankFrom"]:
         warn.append(f"Bank payments are known only from {r['bankFrom']}.")
+    return [x for x in r["rows"] if not x["off"] and x["kind"] in EX_KINDS], warn
 
-    def payee(x):  # a person's salary is not shown under the person's name here
-        return "ხელფასები" if SALARY.search(x["purpose"] or "") else x["toKa"] or x["to"] if x["kind"] == "card" else x["to"] or "?"
 
+async def money_spent(env: Env, a: ExpenseArgs, user) -> Result:
+    if a.from_day > a.to_day:
+        raise NotFound("from_day is after to_day")
+    r = await expenses.build_expenses(env, a.from_day, a.to_day)
+    rows, warn = spent_rows(r, a.from_day)
     if a.who:
         names = set(closest(a.who, list({payee(x) for x in rows})))
         rows = [x for x in rows if payee(x) in names]

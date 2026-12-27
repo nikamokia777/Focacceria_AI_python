@@ -48,6 +48,8 @@ class Result:
     warnings: list[str] = field(default_factory=list)
     facts: list[tuple[str, str, str]] = field(default_factory=list)  # (Georgian name, English name, value): shown when no model text can be trusted
     action: dict | None = None  # a card for a person
+    nav_id: str = ""  # another place than the tool's own
+    numbers: set[str] = field(default_factory=set)  # waybill numbers in the data: as long as a phone's, but no secret
     passages: list[dict] = field(default_factory=list)  # the sources of data["passages"], one for each, in the same order
 
 
@@ -90,14 +92,16 @@ def local_time(env: Env, at_ms: float | None = None) -> str:
 PRIVATE = re.compile(r"\bGE\d{2}[A-Z]{2}\d{10,16}\w*|(?<!\d)(?:\+?995[\s-]?)?\d(?:[\s-]?\d){8,}(?!\d)", re.I)
 
 
-def safe(v, most: int = 300):
+def safe(v, most: int = 300, fine: frozenset | set = frozenset()):
     """The value without account numbers, personal numbers and phones, and without anything that looks like our own marks."""
     if isinstance(v, str):
+        if v in fine:
+            return v
         return PRIVATE.sub("…", re.sub(r"</?\s*untrusted[^>]*>", "", v, flags=re.I))[:most]
     if isinstance(v, dict):
-        return {k: x if k == "waybill" else safe(x, 6000 if k == "text" else most) for k, x in v.items()}  # a waybill's number is as long as a phone's, but it is no secret
+        return {k: x if k == "waybill" else safe(x, 6000 if k == "text" else most, fine) for k, x in v.items()}  # a waybill's number is as long as a phone's, but it is no secret
     if isinstance(v, list | tuple):
-        return [safe(x, most) for x in v]
+        return [safe(x, most, fine) for x in v]
     return v
 
 
@@ -167,16 +171,16 @@ async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | No
         log.warning("tool %s failed: %s", tool.name, type(e).__name__)
         place = nav.places()[tool.nav_id].title.en
         return {"ok": False, "reason": f"the source of „{place}“ did not answer ({type(e).__name__}). The numbers are unknown, not zero."}, None
-    p = nav.places()[tool.nav_id]
-    out = {"ok": True, "data": safe(r.data), "source": {"label_ka": p.title.ka, "label_en": p.title.en, "nav_id": p.id}, "as_of": r.as_of or local_time(env),
+    p = nav.places()[r.nav_id or tool.nav_id]
+    out = {"ok": True, "data": safe(r.data, fine=r.numbers), "source": {"label_ka": p.title.ka, "label_en": p.title.en, "nav_id": p.id}, "as_of": r.as_of or local_time(env),
            "period": _period(r.period), "warnings": [safe(w) for w in r.warnings]}
     return out, r
 
 
 def by_name() -> dict[str, Tool]:
-    from app.ai.tools import actions, documents, finance, menu, purchasing, rules, stock
+    from app.ai.tools import actions, analysis, documents, finance, menu, purchasing, rules, stock
 
-    return {t.name: t for m in (finance, menu, documents, rules, purchasing, stock, actions) for t in m.TOOLS}
+    return {t.name: t for m in (analysis, finance, menu, documents, rules, purchasing, stock, actions) for t in m.TOOLS}
 
 
 def _period(p: tuple[str, str] | None) -> dict | None:

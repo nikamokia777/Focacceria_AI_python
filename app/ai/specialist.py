@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from app.ai import tools
 from app.ai.check import Known, mark, other_language, uncited, wrong
 from app.ai.llm import Models, ModelsDown, provider
+from app.ai.tools import analysis
 from app.ai.usage import NoBudget
 from app.core.clock import today
 from app.core.env import Env
@@ -163,6 +164,8 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
             out = {"ok": False, "reason": "there is no such tool"}
         elif len(seen) >= TOOL_CALLS:
             out = {"ok": False, "reason": "no more lookups for this question: answer with what you have and say what is missing"}
+        elif odd := analysis.odd_numbers(str(call["args"].get("sql") or ""), question, day, *f.data, *(json.dumps(x, ensure_ascii=False) for x in seen.values()), *(m["text"] for m in talk)):
+            out = {"ok": False, "reason": f"these numbers in the query come from nowhere: {', '.join(odd)}. Take them from a table, or leave them out"}
         else:
             seen[key] = {"ok": False, "reason": "asked twice at the same time: see the other result"}
             _tell("status", text_ka=tool.status[0], text_en=tool.status[1])
@@ -209,7 +212,7 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
                 _tell("text", text=no_false_card(tidy(whole, len(f.sources)), f.actions) + "\n")
 
     def known() -> None:
-        f.data = [json.dumps(x, ensure_ascii=False) for x in seen.values() if "passages" not in x.get("data", {})] + [k for k in seen if not k.startswith('["search_rules"')]
+        f.data = [json.dumps(x, ensure_ascii=False) for x in seen.values() if "passages" not in x.get("data", {})] + [k for k in seen if not k.startswith(('["search_rules"', '["analyze'))]  # what the model typed into a query is no result
 
     def with_marks(text: str) -> str:
         known()

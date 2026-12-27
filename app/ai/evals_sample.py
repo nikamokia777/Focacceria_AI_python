@@ -94,6 +94,71 @@ async def usage_detail(env: Env, frm: str, to: str) -> dict:
     return {"dishes": dishes, "inv": [x for x in inv if frm <= x[1] <= to], "dishError": "", "invError": ""}
 
 
+# ── sales day by day, in place of services/facts.py ──────────────────────────
+TAKINGS = [1180, 1050, 1120, 1240, 1690, 1930, 1610]  # Monday … Sunday
+HOURS = {10: 0.08, 13: 0.32, 16: 0.2, 19: 0.4}
+APPS_SINCE = 176  # days: before that day the apps' sales were not typed into Syrve
+
+
+def takings(day: str) -> dict[str, float]:
+    """Payment type → the day's sales."""
+    d, last = date.fromisoformat(day), DAY.date()
+    n, whole = (last - d).days, 640.5 if d == last else TAKINGS[d.weekday()]
+    wolt, glovo = (round(whole * 0.14, 2), round(whole * 0.08, 2)) if n <= APPS_SINCE else (0, 0)
+    cash = round((whole - wolt - glovo) * 0.36, 2)
+    return {"ნაღდი": cash, "ბარათი": round(whole - wolt - glovo - cash, 2), "Wolt": wolt, "Glovo": glovo}
+
+
+async def sales_rows(env: Env, frm: str, to: str) -> dict:
+    out = []
+    for d in _days(frm, to):
+        for pay, whole in takings(d.isoformat()).items():
+            left = whole
+            for h, share in HOURS.items():
+                x = round(left if h == 19 else whole * share, 2)
+                left = round(left - x, 2)
+                if x:
+                    out.append([d.isoformat(), h, pay, {"Wolt": "wolt", "Glovo": "glovo"}.get(pay, "restaurant"), x, max(1, round(x / 40))])
+    return {"rows": out}
+
+
+async def pay_rows(env: Env, frm: str, to: str) -> dict:
+    channel = {"Wolt": "wolt", "Glovo": "glovo"}
+    return {"rows": [[d.isoformat(), None, pay, channel.get(pay, "restaurant"), x, max(1, round(x / 40))] for d in _days(frm, to) for pay, x in takings(d.isoformat()).items() if x]}
+
+
+async def day_rows(env: Env, frm: str, to: str) -> dict:
+    return {"rows": [[d.isoformat(), round(sum(takings(d.isoformat()).values()), 2), round(sum(takings(d.isoformat()).values()) / 40)] for d in _days(frm, to)]}
+
+
+async def dish_rows(env: Env, frm: str, to: str) -> dict:
+    out = []
+    for d in _days(frm, to):
+        for k, n in _sold(d).items():
+            out += [[d.isoformat(), k, DISHES[k][0], ch, q, q * DISHES[k][2]] for ch, q in (("restaurant", n - n // 4), ("wolt", n // 4)) if q]
+    return {"rows": out}
+
+
+async def writeoff_rows(env: Env, frm: str, to: str) -> dict:
+    day = DAY.date()
+    rows = [[(day - timedelta(days=n)).isoformat(), kind, i, q, round(q * GOODS[i][2], 2)] for n, kind, i, q in ((3, "spoiled", "tomato", 2), (8, "expired", "mozzarella", 1.5), (15, "spoiled", "rocket", 0.5), (30, "spoiled", "burrata", 6))]
+    return {"rows": [r for r in rows if frm <= r[0] <= to]}
+
+
+async def out_rows(env: Env, frm: str, to: str) -> dict:
+    return _out(frm, to)
+
+
+def instead_of_syrve(put=setattr) -> None:
+    """What the services would ask Syrve for, answered here. put: monkeypatch.setattr in tests."""
+    from app.ai.tools import stock as stock_tools
+    from app.services import facts
+
+    for where, name, fn in ((stock_tools, "fetch_usage", usage), (stock_tools, "fetch_detail_data", usage_detail), (facts, "fetch_sales", sales_rows), (facts, "fetch_pays", pay_rows), (facts, "fetch_days", day_rows),
+                            (facts, "fetch_dishes", dish_rows), (facts, "fetch_writeoffs", writeoff_rows), (mystorage, "_olap_out", out_rows)):
+        put(where, name, fn)
+
+
 def _unit(pid: str) -> float:
     return GOODS[pid][2] if pid in GOODS else sum(GOODS[k][2] * q for k, q in DOUGH.items())
 
@@ -178,6 +243,7 @@ async def fill(env: Env) -> None:
     await put("dash:data:variable", {"entries": [{"id": "v1", "date": month(0) + "-01", "type": "jars", "name": "ქილები", "amount": 180, "paid": True},
                                                  {"id": "v2", "date": month(1) + "-11", "type": "packaging", "name": "ყუთები", "amount": 640, "paid": False}]})
     await put("dash:data:staff", {"employees": []})
+    await put("dash:data:ratings", {"entries": [{"id": f"r{i}", "date": ago(n), "platform": p, "rating": r, "reviews": c, "comment": ""} for i, (n, p, r, c) in enumerate([(60, "wolt", 9.1, 210), (5, "wolt", 9.4, 260), (60, "glovo", 4.5, 80), (5, "glovo", 4.3, 95)])]})
 
     # ── suppliers: waybills and payments
     start = ago(80)

@@ -22,7 +22,7 @@ from app.ai.graph import build, fresh
 from app.ai.llm import Models
 from app.ai.runtime import _load
 from app.ai.specialist import SAY, Person
-from app.ai.tools import by_name, call, stock
+from app.ai.tools import by_name, call
 from app.core.clock import today
 from app.core.config import Settings, get_settings
 from app.core.db import Database
@@ -69,7 +69,7 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
         return None
 
     cache.get = cache.put = nothing
-    stock.fetch_usage, stock.fetch_detail_data = evals_sample.usage, evals_sample.usage_detail
+    evals_sample.instead_of_syrve()
     _load(env)  # as the server does at its start
     graph, gate, good, times = build(env, Models(env)), asyncio.Semaphore(4), 0, []
     first: dict[int, float] = {}  # when the first words appeared

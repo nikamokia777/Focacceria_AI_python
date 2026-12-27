@@ -6,20 +6,20 @@ finance:
   model: smart
   first: fast
   effort: low
-  tools: [month_profit, profit_by_month, sales_between, supplier_debts, payments_to_check, money_spent, left_to_pay, month_forecast, menu_margins, dish_cost, propose_debt_match, propose_expense_mark]
+  tools: [analyze, month_profit, profit_by_month, sales_between, supplier_debts, payments_to_check, money_spent, left_to_pay, month_forecast, menu_margins, dish_cost, propose_debt_match, propose_expense_mark]
 accountant:
   model: smart
   first: fast
   effort: low
   company: true
   closing: accountant
-  tools: [search_rules, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, propose_send_documents, propose_company_category]
+  tools: [search_rules, analyze, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, propose_send_documents, propose_company_category]
 purchasing:
   model: smart
   first: fast
   effort: low
-  tools: [agreed_prices, wrong_prices, price_changes, waybill_goods, current_order, order_suggestion, bazaar_purchases, waybills_month, propose_order_lines, propose_base_price]
+  tools: [analyze_goods, agreed_prices, wrong_prices, price_changes, waybill_goods, current_order, order_suggestion, bazaar_purchases, waybills_month, propose_order_lines, propose_base_price]
 stock_kitchen:
   model: fast
   effort: low
-  tools: [stock_levels, stock_item, stocktake_differences, goods_used, semi_finished, kitchen_plan, dish_cost, menu_margins, order_suggestion, propose_stock_minimum, propose_check_task, propose_order_lines]
+  tools: [analyze_goods, stock_levels, stock_item, stocktake_differences, goods_used, semi_finished, kitchen_plan, dish_cost, menu_margins, order_suggestion, propose_stock_minimum, propose_check_task, propose_order_lines]
