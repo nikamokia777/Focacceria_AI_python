@@ -15,6 +15,7 @@ from pathlib import Path
 
 import httpx
 
+from app.ai.check import other_language
 from app.ai import cache, evals_sample, specialist, tools, usage
 from app.ai.db import AiBase
 from app.ai.graph import build, fresh
@@ -120,6 +121,8 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
                 miss.append(w)
         if any(x[k] in a["text"] for k in ("plain", "nothing", "articles") for x in SAY.values()):
             miss.append("(shown as a plain list)")
+        if other_language(a["text"], last["lang"], q):
+            miss.append("(another language)")
         fixed = any(e["event"] == "status" and e["data"]["text_en"].startswith("Checking") for e in seen)
         return i, q, a, took, miss, fixed, (last["route"] or {}).get("agents"), list(dict.fromkeys(trace.get()))
 

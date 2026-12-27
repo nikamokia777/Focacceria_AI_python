@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app.ai import actions, evals_sample, tools
+from app.ai.check import other_language
 from app.ai.specialist import Person, no_false_card, tidy
 from app.ai.tools import purchasing
 from app.ai.tools import stock as stock_tools
@@ -142,6 +143,30 @@ def test_a_list_of_sources_at_the_end_is_taken_out():
     assert tidy("ბურატა: 14 ცალი [1]\n\n[1] საწყობი, 25.12.2026", 1) == "ბურატა: 14 ცალი [1]"
     for kept in ("[1] მოცარელა: 5.4 კგ", "[1] მოცარელა: 5.4 კგ\nმინიმუმი 6 კგ", "[1]\n\nბურატა: 14 ცალი"):
         assert "კგ" in tidy(kept, 1) and "5.4" in tidy(kept, 1) or "ბურატა" in tidy(kept, 1)
+
+
+RUSSIAN = "Я не знаю точно: в приложении нет данных об аллергенах, поэтому ответ должен проверить человек."
+
+
+def test_another_language_is_noticed():
+    assert other_language("ბურატა: 14 ცალი.\n" + RUSSIAN, "ka") == [RUSSIAN] and other_language(RUSSIAN, "en")
+    assert other_language("This message is not sent. You can send it with the button in the app.", "ka")
+    assert other_language("ბურატას ნაშთი არის თოთხმეტი ცალი და ეს მინიმუმზე ნაკლებია, ამიტომ დღესვე უნდა შეუკვეთოთ.", "en")
+    for fine in ("- **GEMO PLUS LLC**, Bank of Georgia: 120 ₾", "Wolt, Glovo, Bolt", "Нутелла: 3 ც"):
+        assert not other_language(fine, "ka")
+    assert not other_language("- **მოცარელა ფიორდილატე**: 6 ცალი at 64 ₾, sum 384 ₾", "en")
+    assert not other_language("Please check the price on the waybill, it is not the agreed one.", "ka", "დაწერე ტექსტი ინგლისურად")
+
+
+async def test_an_answer_in_another_language_is_written_again(people, script):
+    q, good = "ალერგენები არის?", "ალერგენების მონაცემები აპში არ არის, ადამიანმა უნდა შეამოწმოს."
+    script.answers = [asks("stock_kitchen", q), [("stock_levels", {})], RUSSIAN, good]
+    assert (await ask(people[1], q))["text"] == good
+    assert "must be in Georgian" in str(script.calls[-1]["messages"][-1].content)
+    q = "ალერგენები სად ჩანს?"
+    script.answers = [asks("stock_kitchen", q), [("stock_levels", {})], RUSSIAN, RUSSIAN]
+    text = (await ask(people[1], q))["text"]
+    assert "ბურატა" in text and "приложении" not in text  # twice wrong: the results themselves
 
 
 # ── purchasing ───────────────────────────────────────────────────────────────

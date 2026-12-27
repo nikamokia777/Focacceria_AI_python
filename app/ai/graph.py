@@ -22,6 +22,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from app.ai import cache, nav, specialist, usage
+from app.ai.check import other_language
 from app.ai.access import AGENTS, may_ask, may_decide
 from app.ai.actions import TYPES
 from app.ai.llm import Models, ModelsDown
@@ -267,7 +268,7 @@ def build(env: Env, models: Models, checkpointer=None):
                 tell("replace", text=a["text"])
                 return {"answer": {**a, "complete": known["complete"] and bool(near), "shown": True}, "keep": bool(near)}
             text = clean(reply.text, passages)
-            keep = bool(text) and not reply.refused
+            keep = bool(text) and not reply.refused and not other_language(text, lang, state["standalone"])
         except (ModelsDown, usage.NoBudget):
             text = keep = ""
         if not keep:

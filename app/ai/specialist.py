@@ -21,7 +21,7 @@ from langgraph.config import get_stream_writer
 from pydantic import BaseModel
 
 from app.ai import tools
-from app.ai.check import Known, mark, uncited, wrong
+from app.ai.check import Known, mark, other_language, uncited, wrong
 from app.ai.llm import Models, ModelsDown, provider
 from app.ai.usage import NoBudget
 from app.core.clock import today
@@ -202,7 +202,7 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
         line += piece
         while line and "\n" in line:
             whole, line = line.split("\n", 1)
-            if bad_in(whole):
+            if bad_in(whole) or other_language(whole, lang, question):
                 line = None  # the rest waits for the correction
             else:
                 shown = shown or bool(whole.strip())
@@ -240,14 +240,15 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
             t.add(reply.model, reply.message, await asyncio.gather(*(one(c) for c in reply.message.tool_calls)))
         text = with_marks(no_false_card(tidy(text, len(f.sources)), f.actions))
         bad = bad_in(text) if text else []
-        if bad:
+        odd = other_language(text, lang, question)
+        if bad or odd:
             _tell("status", text_ka="ვამოწმებ პასუხს…" if laws else "ვამოწმებ რიცხვებს…", text_en="Checking the numbers…")
             t.add(reply.model, reply.message, [])
-            t.say("These numbers are not in the results: " + ", ".join(bad) + ". Write the whole reply again. Copy numbers exactly as they stand in the results; do not round, count or calculate. "
+            t.say((f"The reply must be in {LANGUAGES[lang]}. " if odd else "") + ("These numbers are not in the results: " + ", ".join(bad) + ". " if bad else "") + "Write the whole reply again. Copy numbers exactly as they stand in the results; do not round, count or calculate. "
                   "Leave out what you can't copy. " + ("Every article, rate, limit and deadline of a law needs, in the same line, the marker of the passage it stands in. " if laws else "") + "Do not mention this correction.")
             reply = await models.ask(agent.model, agent.name, t.for_model, user_id=user.id, effort=agent.effort, max_tokens=6000, tools=schemas, last=True)
             text = "" if reply.refused else with_marks(no_false_card(tidy(reply.text, len(f.sources)), f.actions))
-            bad = bad_in(text)
+            bad = bad_in(text) or other_language(text, lang, question)
     except Exception as e:
         if not facts:
             raise
@@ -334,6 +335,6 @@ async def together(env: Env, models: Models, found: list[tuple[Agent, Finding]],
     except (ModelsDown, NoBudget):
         return f
     text = "" if reply.refused else marked(no_false_card(tidy(reply.text, len(f.sources)), f.actions), f, question, today(env))
-    if text and not problems(text, f, question, today(env)):
+    if text and not problems(text, f, question, today(env)) and not other_language(text, lang, question):
         f.text = text
     return f

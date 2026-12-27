@@ -89,6 +89,22 @@ def wrong(text: str, known: Known) -> list[str]:
     return [b for b in dict.fromkeys(bad) if not (re.fullmatch(r"\d{1,2}\.\d{2}", b) and known.day(int(b[-2:]), int(b.split(".")[0])))]
 
 
+# ── the language ─────────────────────────────────────────────────────────────
+ENGLISH = re.compile(r"\b(?:the|is|are|was|and|of|for|with|this|that|not|you|to|in|it|than)\b", re.I)
+
+
+def other_language(text: str, lang: str, question: str = "") -> list[str]:
+    """The lines written in another language than the reply's: a quick model now and then slips into Russian or English. Names of products and companies are no reason."""
+    if re.search(r"ინგლისურ|რუსულ|ქართულ|\b(?:english|russian|georgian)\b", question, re.I):
+        return []  # a text in another language may be what was asked for
+    out = []
+    for line in text.splitlines():
+        ka, ru, en = (len(re.findall(f"[{r}]", line)) for r in ("\u10d0-\u10ff", "\u0400-\u04ff", "A-Za-z"))
+        if ru >= 15 and ru > ka + en or lang == "ka" and en > ka and len(ENGLISH.findall(line)) >= 3 or lang == "en" and ka >= 60 and en < ka / 10:
+            out.append(line.strip())
+    return out
+
+
 # ── articles and rates of a law ──────────────────────────────────────────────
 RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 NAMED = re.compile(rf"მუხლ\w*\s*(?:№\s*)?(\d+(?:[{RAISED}]+|\^\d+)?)|(\d+(?:[{RAISED}]+|\^\d+)?)\s*(?:-?ე)?\s+მუხლ|\bart(?:icle|\.)\s*(\d+(?:[{RAISED}]+|\^\d+)?)", re.I)

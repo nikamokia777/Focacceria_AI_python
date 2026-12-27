@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from app.ai.tools import ROWS, Args, NotFound, Result, Tool, closest, gel, money
+from app.ai.tools import ROWS, Args, NotFound, Result, Tool, closest, gel, money, percent
 from app.ai.tools.purchasing import DAY, STOCK_KEYS, expected_use, period
 from app.core.clock import today
 from app.core.env import Env
@@ -75,7 +75,7 @@ async def stock_levels(env: Env, a: LevelArgs, user) -> Result:
         w.append("MyStorage has no first stocktake yet, so only Syrve's count exists.")
     elif d["my"].get("error"):
         w.append("Syrve did not answer completely, so MyStorage may be too high now: do not judge differences.")
-    return Result({"items": len(rows), "in_this_choice": counts, "list": [{k: v for k, v in r.items() if k != "_live"} for r in rows[: a.limit]], "truncated": len(rows) > a.limit}, as_of=d["asOf"].replace("T", " ")[:16], warnings=w,
+    return Result({"items": len(rows), **({"counts_of_groups_that_overlap": counts} if a.only == "all" else {}), "list": [{k: v for k, v in r.items() if k != "_live"} for r in rows[: a.limit]], "truncated": len(rows) > a.limit}, as_of=d["asOf"].replace("T", " ")[:16], warnings=w,
                   facts=[(r["item"], r["item"], f"Syrve {amount(r['syrve'], r['unit'])}" + (f", MyStorage {amount(r['mystorage'], r['unit'])}" if r["mystorage"] is not None else "") + (f", min. {r['minimum']:g}" if r["minimum"] is not None else ""))
                          for r in rows[: a.limit]] or [("ასეთი პროდუქტი", "Such items", "0")])
 
@@ -195,7 +195,7 @@ async def semi_finished(env: Env, a: SemiArgs, user) -> Result:
     i = one_item(d["items"], a.name)
     if i.get("noRecipe"):
         raise NotFound(f"„{i['name']}“ has no recipe in Syrve")
-    lines = sorted(({"ingredient": x["name"], "unit": x["unit"], "gross": x["gross"], "cost": x["cost"], "cold_loss_percent": x["coldPct"], "heat_loss_percent": x["heatPct"], "made_here": x["semi"]} for x in i["lines"]), key=lambda x: -(x["cost"] or 0))
+    lines = sorted(({"ingredient": x["name"], "unit": x["unit"], "gross": x["gross"], "cost": x["cost"], "share_of_cost_percent": percent(x["cost"], i["cost"]) if x["cost"] is not None and i["cost"] else None, "cold_loss_percent": x["coldPct"], "heat_loss_percent": x["heatPct"], "made_here": x["semi"]} for x in i["lines"]), key=lambda x: -(x["cost"] or 0))
     out = {**one(i), "recipe_makes": f"{i['out']:g} {i['unit']}", "recipe_cost": i["cost"], "weight_before_kg": i["grossKg"], "weight_after_kg": i["outKg"], "ingredients_most_expensive_first": lines[:20]}
     if i.get("perUnit") and i.get("perKg") and abs(i["perKg"] - i["perUnit"]) > 0.05 * i["perUnit"] and i["unit"] == "კგ":
         w.append("The two costs differ because the recipe's ingredients do not weigh as much as the recipe says it makes: cost_of_one = recipe cost / what the recipe makes in Syrve, which is what dishes are charged; cost_of_1_kg = recipe cost / the weight of the ingredients after losses.")
