@@ -144,6 +144,14 @@ async def test_the_managers_marketing_limit(shop, people):
     assert not (await look(shop, "campaign_budget", MANAGER, amount=300))[0]["needs_the_ceo"] and (await look(shop, "campaign_budget", MANAGER, amount=300.5))[0]["needs_the_ceo"]
 
 
+def test_a_gap_in_a_draft_stays_a_gap_and_a_small_number_is_not_a_big_one():
+    from app.ai.specialist import tidy
+
+    assert tidy("ბრუნდება [10] სამუშაო დღეში, [0.1]% დღეში [1]. ეს [7] არ არის [2].", 1) == "ბრუნდება […] სამუშაო დღეში, […]% დღეში [1]. ეს არ არის."
+    k = Known("1 5 1250 0.5")
+    assert wrong("0.1", k) == ["0.1"] and wrong("0.5% 1,250 1.250 1 250.00", k) == [] and wrong("12.50", k)
+
+
 def test_a_pasted_review_is_answered_in_its_language():
     said = "Thank you for your visit and for telling us about the waiter."
     assert other_language(said, "ka", "უპასუხე: The sandwich was great but the waiter was rude, not nice to you") == []

@@ -13,10 +13,14 @@ ONE = re.compile(r"(?<![\d.,])1(?=\s*(?:კგ|გრ|ლიტრ|ლ\b|პო�
 
 
 def _values(s: str) -> set[float]:
-    """What a written number may mean: "1,250" is 1250 or 1.25."""
+    """What a written number may mean: "1,250" is 1250 or 1.25. But "0.1" is never 1: only groups of three digits are thousands."""
     s = re.sub(SPACE, "", s)
-    out = set()
-    for t in (s, s.replace(",", ""), s.replace(",", "."), s.replace(".", "").replace(",", ".")):
+    out, ways = set(), [s, s.replace(",", ".")]
+    if re.fullmatch(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?", s):
+        ways.append(s.replace(",", ""))
+    if re.fullmatch(r"[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?", s):
+        ways.append(s.replace(".", "").replace(",", "."))
+    for t in ways:
         try:
             out.add(float(t))
         except ValueError:

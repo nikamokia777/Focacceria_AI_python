@@ -294,6 +294,8 @@ def tidy(text: str, sources: int) -> str:
     text = "\n".join(lines)
     text = re.sub(r"^#{1,6}\s+(.+)$", r"**\1**", text, flags=re.M)
     text = re.sub(r"\[(\d+(?:\s*,\s*\d+)+)\]", lambda m: "".join(f"[{n.strip()}]" for n in m[1].split(",")), text)
+    # "[10] days" in a draft is a gap to fill in, not a source: the number is invented, the gap stays
+    text = re.sub(r"\[(\d+(?:[.,]\d+)?)\](?=\s*(?:%|₾|ლარ|დღ|თვ|წელ|წლ|კვირ|საათ|სამუშაო|კალენდარულ|days?\b|months?\b|years?\b|GEL\b))", lambda m: m[0] if m[1].isdigit() and 1 <= int(m[1]) <= sources else "[…]", text)
     return re.sub(r"\s*\[(\d+)\]", lambda m: m[0] if 1 <= int(m[1]) <= sources else "", text).strip()
 
 
