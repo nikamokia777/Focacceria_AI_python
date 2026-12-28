@@ -127,8 +127,12 @@ async def pay_rows(env: Env, frm: str, to: str) -> dict:
     return {"rows": [[d.isoformat(), None, pay, channel.get(pay, "restaurant"), x, max(1, round(x / 40))] for d in _days(frm, to) for pay, x in takings(d.isoformat()).items() if x]}
 
 
+def _orders(net: float) -> int:
+    return 31 if net == 640.5 else round(net / 40)  # today: small orders so far
+
+
 async def day_rows(env: Env, frm: str, to: str) -> dict:
-    return {"rows": [[d.isoformat(), round(sum(takings(d.isoformat()).values()), 2), round(sum(takings(d.isoformat()).values()) / 40)] for d in _days(frm, to)]}
+    return {"rows": [[d.isoformat(), x := round(sum(takings(d.isoformat()).values()), 2), _orders(x)] for d in _days(frm, to)]}
 
 
 async def dish_rows(env: Env, frm: str, to: str) -> dict:
@@ -236,13 +240,13 @@ async def fill(env: Env) -> None:
     await put(f"dash:cache:assist-days1:{ago(56)}:{ago(1)}", {"byDay": days}, True)
     def sold(days, orders):
         total = round(sum(d["net"] for d in days), 2)
-        return {"total": total, "orders": orders, "income": round(total + 20, 2), "byDay": [{**d, "orders": round(d["net"] / 40)} for d in days] if len(days) > 1 else [],
+        return {"total": total, "orders": orders, "income": round(total + 20, 2), "byDay": [{**d, "orders": _orders(d["net"])} for d in days] if len(days) > 1 else [],
                 "byPayType": [{"name": n, "sum": round(total * x, 2)} for n, x in (("ბარათი", 0.5), ("ნაღდი", 0.28), ("Wolt", 0.14), ("Glovo", 0.08))] + [{"name": "მარკეტინგი", "sum": 20, "kind": "marketing"}]}
 
     now_ = {"day": to, "sum": 640.5, "net": 640.5}
     for n, part_ in ((0, [now_]), (1, days[-1:]), (day.day - 1, [*days[-(day.day - 1):], now_])):  # today, yesterday, this month
         end = ago(1) if n == 1 else to
-        await put(f"dash:cache:live4:{ago(n)}:{end}", sold(part_, 31 if n == 0 else round(sum(d["net"] for d in part_) / 40)), True)
+        await put(f"dash:cache:live4:{ago(n)}:{end}", sold(part_, sum(_orders(d["net"]) for d in part_)), True)
     first = date.fromisoformat(month(2) + "-01")
     docs, kept = [], {}
     for app, rate in (("wolt", 0.29), ("glovo", 0.32)):

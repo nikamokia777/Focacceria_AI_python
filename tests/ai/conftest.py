@@ -86,7 +86,7 @@ class FakeChat:
 
 
 def route(nav_id=None, **over) -> dict:
-    return {"standalone_question": "", "language": "ka", "intent": "navigate", "agents": [], "nav_id": nav_id, "nav_alt": None, "navigate_now": True, "clarify": None, **over}
+    return {"standalone_question": "", "language": "ka", "intent": "navigate", "agents": [], "parts": [], "nav_id": nav_id, "nav_alt": None, "navigate_now": True, "clarify": None, **over}
 
 
 @pytest.fixture

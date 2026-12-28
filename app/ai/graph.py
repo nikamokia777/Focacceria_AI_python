@@ -87,6 +87,7 @@ class Route(BaseModel):
     language: Literal["ka", "en"]
     intent: Literal["data", "how_to", "navigate", "legal", "draft", "action", "small_talk"]
     agents: list[Agent] = Field(description="0 to 3 names")
+    parts: list[str] = Field(description="with 2 or 3 agents: for each agent, in the same order, its own part of the question; else empty")
     nav_id: str | None
     nav_alt: str | None
     navigate_now: bool
@@ -172,6 +173,14 @@ def specialists_for(r: Route, role: str) -> list[specialist.Agent]:
         return []
     names = [STANDS_IN.get(a, a) if a not in specialist.built() and r.intent in ("data", "legal") else a for a in r.agents]
     return [specialist.built()[a] for a in dict.fromkeys(names) if a in specialist.built() and may_ask(role, a)][:3]
+
+
+def part_of(r: Route, agent: str, whole: str) -> str:
+    """The question of one specialist. With several, each gets only its own part: from the whole question a quick model may pick the wrong half."""
+    if len(r.agents) < 2 or len(r.parts) != len(r.agents):
+        return whole
+    mine = [p.strip()[:1000] for a, p in zip(r.agents, r.parts, strict=True) if agent in (a, STANDS_IN.get(a))]
+    return "\n".join(mine) if mine and all(mine) else whole
 
 
 def answer_for(r: Route, state: State) -> dict:
@@ -302,7 +311,7 @@ def build(env: Env, models: Models, checkpointer=None):
         agents, user = specialists_for(r, state["role"]), specialist.Person(state["user_id"], state["role"])
         depends = sorted({k for a in agents for k in specialist.depends(a)})
         stamp = await env.kv.stamp(depends)  # before anything is read
-        got = await asyncio.gather(*(specialist.run(env, models, a, question=state["standalone"], lang=lang, talk=state.get("history") or [], user=user, others=tuple(b.name for b in agents if b is not a))
+        got = await asyncio.gather(*(specialist.run(env, models, a, question=part_of(r, a.name, state["standalone"]), lang=lang, talk=state.get("history") or [], user=user, others=tuple(b.name for b in agents if b is not a))
                                      for a in agents), return_exceptions=True)
         found = [(a, x) for a, x in zip(agents, got, strict=True) if isinstance(x, specialist.Finding) and not x.refused]
         failed = [a for a, x in zip(agents, got, strict=True) if a not in [b for b, _ in found]]

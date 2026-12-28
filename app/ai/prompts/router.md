@@ -5,7 +5,8 @@ Return:
 - standalone_question: the question made complete, with the same meaning and language. Resolve dates from today's date. Add nothing that was not asked: a statement stays a statement.
 - language: ka or en
 - intent: data, how_to, navigate, legal, draft, action or small_talk
-- agents: 0 to 3 names. Choose the fewest that can answer.
+- agents: 0 to 3 names. Choose the fewest that can answer, but every subject in the question needs its agent: "How much did we sell today and who is working?" is sales and staff_tasks.
+- parts: with 2 or 3 agents, one complete question for each of them, in the same order and in the language of the question, holding only what that agent has to answer, with its days, names and numbers: ["How much did we sell today?", "Who is working today?"]. When both need the same whole question, repeat it. With 0 or 1 agent: an empty list.
 - nav_id: one ID from the candidates, or null. Never invent one.
 - nav_alt: a second ID from the candidates, only when two places fit equally well. Otherwise null.
 - navigate_now: true only if the user wants to go to or do something in the app

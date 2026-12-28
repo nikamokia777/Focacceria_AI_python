@@ -314,3 +314,15 @@ async def test_charged_is_not_paid(shop):
     assert any("not what was paid" in w for w in out["warnings"])
     _, out = await look(shop, "analyze", CEO, what="ქირა", sql="SELECT name, amount FROM fixed_costs WHERE month = '2026-11' AND name LIKE '%ქირა%'")
     assert not any("not what was paid" in w for w in out["warnings"])
+
+
+def test_each_specialist_gets_its_own_part():
+    from app.ai.graph import Route, part_of
+
+    two = Route(**route(agents=["sales", "staff_tasks"], parts=["რამდენი გავყიდეთ?", "ვინ მუშაობს?"]))
+    assert part_of(two, "sales", "მთელი") == "რამდენი გავყიდეთ?" and part_of(two, "staff_tasks", "მთელი") == "ვინ მუშაობს?"
+    assert part_of(Route(**route(agents=["sales", "staff_tasks"], parts=["მხოლოდ ერთი"])), "sales", "მთელი") == "მთელი"
+    assert part_of(Route(**route(agents=["sales", "staff_tasks"], parts=["", "ვინ?"])), "sales", "მთელი") == "მთელი"
+    assert part_of(Route(**route(agents=["sales"], parts=["სხვა"])), "sales", "მთელი") == "მთელი"
+    law = Route(**route(agents=["lawyer", "accountant"], parts=["შვებულება?", "დღგ?"]))
+    assert part_of(law, "accountant", "მთელი") == "შვებულება?\nდღგ?"  # the lawyer isn't built yet
