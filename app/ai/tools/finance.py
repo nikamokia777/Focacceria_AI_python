@@ -415,7 +415,7 @@ TOOLS = [
     Tool("left_to_pay", "What is still to be paid now: suppliers, fixed costs of this month, variable costs.", NoArgs, left_to_pay, "main",
          ("ვნახულობ გადასახდელებს…", "Checking what is left to pay…"), depends=TYPED + BANK + ("dash:rsge:waybills",)),
     Tool("sales_between", "Sales between two days, today included: total, number of orders, average order, by payment type (cash, card, Wolt, Glovo, Bolt) and by day, best and worst day.", DaysArgs, sales_between, "dashboard.live",
-         ("ვნახულობ გაყიდვებს…", "Reading the sales…")),
+         ("ვნახულობ გაყიდვებს…", "Reading the sales…"), "manager"),
     Tool("month_forecast", "How this month will end: its expected income and profit, beside the profit so far. For every question about the end of the month or the future. Also the average income of each weekday.", NoArgs, month_forecast, "dashboard.monthly",
          ("ვითვლი პროგნოზს…", "Working out the forecast…"), depends=TYPED + BANK),
 ]

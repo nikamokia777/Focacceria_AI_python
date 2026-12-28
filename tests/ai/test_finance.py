@@ -299,7 +299,7 @@ def _user():
 
 
 def test_agents_file_is_right_and_the_tools_fit_a_models_form():
-    assert set(specialist.built()) == {"finance", "accountant", "purchasing", "stock_kitchen"}
+    assert set(specialist.built()) == {"finance", "accountant", "purchasing", "stock_kitchen", "delivery", "staff_tasks", "sales"}
     for t in tools.by_name().values():
         s = tools.schema(t)["function"]
         assert len(s["description"]) > 30 and "anyOf" not in json.dumps(s)
@@ -326,17 +326,6 @@ async def test_the_bare_name_of_a_page_with_a_question_mark_is_answered_too(peop
     assert r["now"] is True and r["ids"] == ["dashboard.debts"] and len(script.calls) == 3
     r = await ask(people[1], "ვალები?")  # the manager gets no amount from the assistant, the page opens as before
     assert r["now"] is True and "4911" not in r["text"] and len(script.calls) == 3
-
-
-async def test_until_they_are_built_finance_answers_for_sales_and_the_apps_but_not_to_the_manager(people, script, shop):
-    said = "დღეს გაყიდვებია **640.5 ₾**, 31 შეკვეთა [1]."
-    to = today(shop)
-    q = "დღეს რამდენი გავყიდეთ?"
-    sales = route("dashboard.live", standalone_question=q, intent="data", agents=["sales"], navigate_now=False)
-    script.answers = [sales, [("sales_between", {"from_day": to, "to_day": to})], said, sales]
-    assert (await ask(people[0], q))["text"] == said
-    r = await ask(people[1], q)
-    assert "640" not in r["text"] and r["ids"] == ["dashboard.live"] and len(script.calls) == 4
 
 
 async def test_the_sales_are_the_live_pages(shop):

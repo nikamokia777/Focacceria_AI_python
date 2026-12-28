@@ -15,7 +15,10 @@ Only when somebody asks the assistant something. Nothing is sent by itself, and 
 | Purchasing: choosing what to look up | Anthropic | the question, the last messages of this chat, the names of the tools |
 | Purchasing: the answer | Google | the same, and the results of the tools below |
 | Stock and kitchen: the look-ups and the answer | Anthropic | the question, the last messages of this chat, the names of the tools and the results of the tools below |
+| Delivery, Sales, Staff and tasks: the look-ups and the answer | Anthropic | the question, the last messages of this chat, the names of the tools and the results of the tools below |
 | A question for several | Anthropic | the finished answers, to join them into one |
+
+Every specialist is also told the role of the person (CEO or manager), not the name.
 
 When one company doesn't answer, the other gets the same things instead.
 
@@ -46,11 +49,25 @@ It also uses `analyze`, `month_profit`, `profit_by_month`, `supplier_debts`, `mo
 | `waybills_month` | suppliers' names, amounts and numbers of waybills of one month |
 | `propose_send_documents`, `propose_company_category` | which documents, or which category, stand on the card |
 
+## The tools of Delivery, Sales, and Staff and tasks (for the CEO and the manager)
+
+| Tool | What its result holds |
+|---|---|
+| `app_costs` | Wolt, Glovo and Bolt in one month: their sales, what they kept and for what, the estimated part |
+| `app_invoices`, `app_invoice` | the apps' invoices: number, period, sales, each charge, the amount to be paid out, which invoice is missing. What arrived in the bank only for the CEO. Not the account number, not the file |
+| `sales_between`, `compare_sales`, `busy_hours` | sales and orders by day, hour, weekday and payment type |
+| `dishes_sold`, `write_offs`, `cancellations` | dishes or goods, quantities, sums. Not who cancelled or wrote off |
+| `shifts` | names, role, day, planned hours. Overtime pay only for the CEO. The note of a shift is never sent |
+| `attendance` | names, when somebody came and left by Syrve, minutes late |
+| `tasks` | title, responsible person, date, done or not. Not the comments |
+| `salaries_paid` (only for the CEO; Finance and the Accountant have it too, so its result can also go to Google) | the sum paid by bank in a month and the number of people. Names with their own sums only when the CEO asks about a person or asks who. Never the account or the personal number |
+| `propose_task`, `propose_shift` | what stands on the card |
+
 ## The tools of Purchasing, and of Stock and kitchen (for the CEO and the manager)
 
 | Tool | What its result holds |
 |---|---|
-| `analyze_goods` | only the result of a calculation (at most 30 rows), from: waybills and their products, agreed prices, the bazaar, stock, goods used, dishes, recipes, portions sold, write-offs, the apps' ratings. For the manager the money tables do not exist |
+| `analyze_goods` | only the result of a calculation (at most 30 rows), from: waybills and their products, agreed prices, the bazaar, stock, goods used, dishes, recipes, portions sold, write-offs, the apps' ratings, sales, the apps' costs and invoices, shifts with names, tasks. For the manager the tables of profit, fixed and variable costs, payments and debts do not exist |
 | `agreed_prices` | products: name, supplier, agreed price, package. Not the supplier's phone |
 | `wrong_prices`, `waybill_goods` | from waybills checked in Telegram: supplier's name, waybill number, date, products, quantities, both prices, the comment. Not who checked it |
 | `price_changes` | first and last price of each product on checked waybills and at the bazaar |
@@ -69,9 +86,11 @@ The manager gets no profit, supplier debts, bank data, salaries or contracts fro
 
 A card for sending documents sends them only after the CEO's click, through the restaurant's own Gmail, only to the address written in the Documents tab.
 
+The morning message (09:00, to the CEO's Telegram) is written by plain rules on our server. No model sees it. It goes only to Telegram.
+
 ## Never sent
 
-Passwords and keys, account numbers (IBAN), card numbers, personal and tax numbers, phone numbers, people's salaries one by one, whole files.
+Passwords and keys, account numbers (IBAN), card numbers, personal and tax numbers, phone numbers, notes of shifts, whole files.
 IBANs, personal numbers and phones are also cut out of every text before it is sent (`safe` in `app/ai/tools/__init__.py`).
 
 Our own server log has only IDs, times and costs: no questions, answers or results. Chats are deleted after 90 days.

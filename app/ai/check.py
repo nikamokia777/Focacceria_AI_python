@@ -73,6 +73,8 @@ def wrong(text: str, known: Known) -> list[str]:
 
     take(r"\b(20\d\d)-(\d\d)-(\d\d)\b", lambda m: known.day(int(m[2]), int(m[3]), int(m[1])))
     take(r"\b(20\d\d)-(\d\d)\b", lambda m: known.month(int(m[2]), int(m[1])))
+    # 1–25.12.2026: both days of that month
+    take(r"(?<![\d.])(\d{1,2})\s*[–—-]\s*(\d{1,2})\.(\d{1,2})\.(20\d\d)\b", lambda m: all(known.day(int(m[3]), int(d), int(m[4])) for d in (m[1], m[2])))
     take(r"\b(\d{1,2})\.(\d{1,2})\.(20\d\d)\b", lambda m: known.day(int(m[2]), int(m[1]), int(m[3])))
     # 1–25 დეკემბერი, 25 დეკემბერს, December 25, 2026 წლის დეკემბერი
     take(rf"\b(?P<a>\d{{1,2}})(?:-?(?:დან|ლი|იდან))?\s*[–—-]\s*(?P<b>\d{{1,2}})\s+{MONTH}", lambda m: all(known.day(_month(m["m"]), int(m[x])) for x in "ab"))

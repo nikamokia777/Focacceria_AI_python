@@ -7,9 +7,11 @@ from pydantic import Field
 from app.ai import actions
 from app.ai.tools import Args, NotFound, Result, Tool, closest
 from app.ai.tools.documents import doc_ref
+from app.ai.tools import staff
 from app.ai.tools.finance import DAY, load_debts, ref, to_check
 from app.ai.tools.purchasing import pick
 from app.ai.tools.stock import one_item
+from app.core.clock import today
 from app.core.env import Env
 from app.services import docs, expenses, stock, store
 from app.services.company import load_company
@@ -149,6 +151,69 @@ async def propose_check_task(env: Env, a: CheckArgs, user) -> Result:
     return Result({"prepared": True, "status": card["status"], "note": "A card was made. The task appears in the Tasks tab only when a person approves it."}, action=card)
 
 
+class TaskArgs(Args):
+    title: str = Field(min_length=3, max_length=200, description="what has to be done, short and clear, in the person's language")
+    responsible: str = Field(min_length=1, max_length=80, description="who does it, as the person said. Never guess: ask when it was not said")
+    due: str = Field(pattern=DAY, description="until when, YYYY-MM-DD. Never guess: ask when it was not said")
+
+
+async def propose_task(env: Env, a: TaskArgs, user) -> Result:
+    if a.due < today(env):
+        raise NotFound("this day has passed already; ask for another date")
+    names = [e["name"] for e in (await staff.load_staff(env))["employees"] if e.get("name") and e.get("active") is not False]
+    near = [a.responsible] if a.responsible in names else closest(a.responsible, names)
+    if len(near) > 1:
+        raise NotFound("several employees fit, ask who is meant: " + ", ".join(near[:10]))
+    who = near[0] if near else a.responsible  # a person outside the Employees tab is fine too: the Tasks tab takes any name
+    if any(not t.get("done") and (t.get("title") or "").strip().lower() == a.title.lower() for t in (await staff.load_tasks(env))["overall"]):
+        raise NotFound("an open task with this title is in the Tasks tab already")
+    card = await actions.propose(env, user, "task_create", {"title": a.title, "assignee": who, "due": a.due})
+    return Result({"prepared": True, "status": card["status"], "responsible": who, "due": a.due, **({} if near else {"note_about_person": "this name is not in the Employees tab"}),
+                   "note": "A card was made. The task appears in the Tasks tab only when a person approves it."}, action=card)
+
+
+class ShiftArgs(Args):
+    person: str = Field(min_length=1, max_length=80)
+    day: str = Field(pattern=DAY)
+    what: Literal["add", "change", "remove"]
+    start: str = Field("", pattern=actions.TIME + "|^$", description="HH:MM, needed for add; for change empty = as it is")
+    end: str = Field("", pattern=actions.TIME + "|^$", description="HH:MM; earlier than start = the next day")
+    which: str = Field("", pattern=actions.TIME + "|^$", description="only when the person has several shifts that day: the start HH:MM of the one that is meant")
+
+
+async def propose_shift(env: Env, a: ShiftArgs, user) -> Result:
+    d = await staff.load_staff(env)
+    e = staff.person(d["employees"], a.person)
+    have = sorted((s for s in d["shifts"] if s.get("emp") == e["id"] and s.get("day") == a.day), key=lambda s: s.get("from") or "")
+    stand = ", ".join(f"{s['from']}–{s['to']}" for s in have) or "none"
+    p = {"op": a.what, "emp": e["id"], "name": e["name"], "day": a.day, "start": a.start, "end": a.end}
+    if a.what != "add":
+        mine = [s for s in have if not a.which or s.get("from") == a.which]
+        if len(mine) != 1:
+            raise NotFound(f"{e['name']} has these shifts on {a.day}: {stand}. " + ("Ask which one is meant." if mine else "There is nothing to change."))
+        s = mine[0]
+        p |= {"shift_id": s["id"], "old": [s["from"], s["to"]], "start": "", "end": ""}
+        if a.what == "change":
+            p |= {"start": a.start or s["from"], "end": a.end or s["to"]}
+            if [p["start"], p["end"]] == p["old"]:
+                raise NotFound("it is so already")
+    elif e.get("active") is False:
+        raise NotFound(f"{e['name']} is switched off in the Employees tab; that has to be changed there first")
+    if a.what != "remove":
+        if not p["start"] or not p["end"] or p["start"] == p["end"]:
+            raise NotFound("ask from when to when the shift is")
+
+        def span(s):
+            at = staff.minutes(s["from"])
+            return at, at + staff.hours(s) * 60
+
+        x, y = span({"from": p["start"], "to": p["end"]})
+        if any(lo < y and x < hi for lo, hi in (span(s) for s in have if s["id"] != p.get("shift_id") and staff.hours(s))):
+            raise NotFound(f"{e['name']} is already on shift in these hours of {a.day}: {stand}")
+    card = await actions.propose(env, user, "shift_change", p)
+    return Result({"prepared": True, "status": card["status"], "employee": e["name"], "day": a.day, "shifts_that_day_now": stand, "note": "A card was made. The shift changes only when a person approves it."}, action=card)
+
+
 STATUS = ("ვამზადებ გადაწყვეტილების ბარათს…", "Preparing a card to approve…")
 TOOLS = [
     Tool("propose_debt_match", "Prepares a card that matches one payment from payments_to_check to a supplier, or marks it as another expense. A person approves it.", MatchArgs, propose_debt_match,
@@ -163,4 +228,6 @@ TOOLS = [
     Tool("propose_base_price", "Prepares a card that changes one product's agreed price. Only the CEO approves it.", BasePriceArgs, propose_base_price, "pricecheck.products", STATUS, "manager"),
     Tool("propose_stock_minimum", "Prepares a card that sets the minimum of one stock item. A person approves it.", MinimumArgs, propose_stock_minimum, "pricecheck.storage", STATUS, "manager"),
     Tool("propose_check_task", "Prepares a card for a task to check something, for example to count an item again. A person approves it.", CheckArgs, propose_check_task, "dashboard.tasks", STATUS, "manager"),
+    Tool("propose_task", "Prepares a card for a new task with a responsible person and a due date. A person approves it.", TaskArgs, propose_task, "dashboard.tasks", STATUS, "manager"),
+    Tool("propose_shift", "Prepares a card that adds, changes or removes one employee's shift on one day. A person approves it.", ShiftArgs, propose_shift, "dashboard.employees", STATUS, "manager"),
 ]

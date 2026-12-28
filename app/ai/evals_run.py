@@ -51,7 +51,7 @@ async def _dig(env, path: str) -> str:
     return f"{v:g}" if v == int(v) else str(v)
 
 
-async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: bool, database: str = "", role: str = "ceo") -> bool:
+async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: bool, database: str = "", role: str = "ceo", more=None) -> bool:
     real = get_settings()
     folder = Path(tempfile.mkdtemp())
     s = Settings(_env_file=None, DATABASE_URL=database or f"sqlite+aiosqlite:///{folder / 'sample.db'}", RUN_JOBS=False, AI_ENABLED=True, AI_DAILY_BUDGET_USD=50, PUBLIC_URL="https://sample.test",
@@ -64,6 +64,8 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
     env = make_env(s, db=db, http=httpx.AsyncClient(transport=_OnlyGoogle()))
     before = await usage.spent_today(env)
     await evals_sample.fill(env)
+    if more:
+        await more(env)
 
     async def nothing(*a, **kw):
         return None
@@ -122,7 +124,7 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
             elif w.startswith("card:"):
                 ok = any(e["event"] == "action" and e["data"]["type"] == w[5:] for e in seen)
             else:
-                ok = (await _dig(env, w) if ":" in w else w.lower()) in text
+                ok = (await _dig(env, w) if re.match(r"[a-z_]+:", w) else w.lower()) in text
             if not ok:
                 miss.append(w)
         if any(x[k] in a["text"] for k in ("plain", "nothing", "articles") for x in SAY.values()):
@@ -153,7 +155,7 @@ async def main(questions: list[tuple[str, list[str]]], only: list[int], quiet: b
     return good == len(times)
 
 
-def run(questions, database: str = "", role: str = "ceo") -> None:
+def run(questions, database: str = "", role: str = "ceo", more=None) -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
-    sys.exit(0 if asyncio.run(main(questions, [int(x) for x in a if x.isdigit()], "--quiet" in a, database, role)) else 1)
+    sys.exit(0 if asyncio.run(main(questions, [int(x) for x in a if x.isdigit()], "--quiet" in a, database, role, more)) else 1)

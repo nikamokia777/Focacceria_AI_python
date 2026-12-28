@@ -7,10 +7,12 @@ Nothing here can send money, and nothing may be added that does.
 
 Each specialist's types come with that specialist: `task_create`, Finance's `debt_decision` and `expense_mark`, the Accountant's
 `docs_send` and `company_category` (all four CEO only), Purchasing's `order_lines` and `base_price_change` (the price: CEO only), Stock's
-`stock_minimum`. A text for a supplier is not an action: it stands in the answer, and a person sends it.
+`stock_minimum`, Staff's `shift_change`. A text for a supplier or a delivery app is not an action: it stands in the answer, and a person
+sends it.
 """
 
 import logging
+import secrets
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -331,6 +333,62 @@ async def _minimum_run(env: Env, p: StockMinimum, user: User) -> dict:
     return {"done": True}
 
 
+# ── shift_change: one shift of one employee ──────────────────────────────────
+STAFF_KEY = "dash:data:staff"
+TIME = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class ShiftChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    op: Literal["add", "change", "remove"]
+    emp: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=120)
+    day: date
+    shift_id: str = Field("", max_length=60)  # for change and remove
+    old: list[str] = Field(default_factory=list, max_length=2)  # its hours when the card was made
+    start: str = Field("", pattern=TIME + "|^$")
+    end: str = Field("", pattern=TIME + "|^$")
+
+
+async def _shift_now(env: Env, p: ShiftChange) -> dict:
+    """The person and all their shifts of that day."""
+    d = await env.kv.get(STAFF_KEY, "json") or {}
+    e = next((e for e in d.get("employees") or [] if e.get("id") == p.emp), None)
+    return {"name": e and e.get("name"), "shifts": sorted([s["id"], s.get("from") or "", s.get("to") or ""] for s in d.get("shifts") or [] if s.get("emp") == p.emp and s.get("day") == p.day.isoformat())}
+
+
+async def _shift_card(env: Env, p: ShiftChange) -> Card:
+    ka, en = {"add": ("ცვლის დამატება", "Add a shift"), "change": ("ცვლის შეცვლა", "Change a shift"), "remove": ("ცვლის წაშლა", "Remove a shift")}[p.op]
+    before, after = "–".join(p.old) or "—", "—" if p.op == "remove" else f"{p.start}–{p.end}"
+    return Card(ka, en, [{"label_ka": "თანამშრომელი", "label_en": "Employee", "after": p.name}, {"label_ka": "დღე", "label_en": "Day", "after": p.day.strftime("%d.%m.%Y")},
+                         {"label_ka": "საათები", "label_en": "Hours", "before": before, "after": after}])
+
+
+async def _shift_run(env: Env, p: ShiftChange, user: User) -> dict:
+    """Only this shift, inside the lock. The version goes up, so a page opened before can't write the old list back."""
+    from app.services.bank import bump_version
+
+    def change(d):
+        if not isinstance(d, dict) or not any(e.get("id") == p.emp for e in d.get("employees") or []):
+            raise ValueError("the employee is not in the list any more")
+        lst = d.setdefault("shifts", [])
+        if p.op == "add":
+            lst.append({"id": "sh" + secrets.token_hex(4), "emp": p.emp, "day": p.day.isoformat(), "from": p.start, "to": p.end, "ot": 0, "note": ""})
+            return d
+        s = next((s for s in lst if s.get("id") == p.shift_id and s.get("emp") == p.emp and [s.get("from"), s.get("to")] == p.old), None)
+        if not s:
+            raise ValueError("the shift is not there any more")
+        if p.op == "remove":
+            lst.remove(s)
+        else:
+            s["from"], s["to"] = p.start, p.end
+        return d
+
+    await env.kv.save_from_page(STAFF_KEY, change, by=user.name)
+    await bump_version(env)  # as the Employees tab does
+    return {"done": True}
+
+
 TYPES: dict[str, Type] = {
     "task_create": Type(TaskCreate, "manager", _task_card, _task_run),
     "debt_decision": Type(DebtDecision, "ceo", _debt_card, _debt_run, _debt_now),
@@ -340,6 +398,7 @@ TYPES: dict[str, Type] = {
     "order_lines": Type(OrderLines, "manager", _order_card, _order_run, _order_now),
     "base_price_change": Type(BasePrice, "ceo", _price_card, _price_run, _price_now),
     "stock_minimum": Type(StockMinimum, "manager", _minimum_card, _minimum_run, _minimum_now),
+    "shift_change": Type(ShiftChange, "manager", _shift_card, _shift_run, _shift_now),
 }
 
 

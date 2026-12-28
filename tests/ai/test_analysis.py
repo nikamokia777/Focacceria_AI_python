@@ -1,6 +1,7 @@
 """Statistics nobody prepared: the query runs over the site's data, never on the app's own database, and only over what the person may see."""
 
 import json
+import re
 import statistics
 from datetime import date
 
@@ -97,7 +98,7 @@ async def test_median_deviation_and_connection(shop):
 @pytest.mark.parametrize("tool", ["analyze", "analyze_goods"])
 async def test_the_managers_queries_reach_no_money_table(shop, table, tool):
     out = await look(shop, f"SELECT * FROM {table}", MANAGER, tool)
-    assert not out["ok"] and ("access denied" in out["reason"] or "no such table" in out["reason"]) and f"{table}(" not in out["reason"]
+    assert not out["ok"] and ("access denied" in out["reason"] or "no such table" in out["reason"]) and not re.search(rf"\b{table}\(", out["reason"])
 
 
 async def test_the_managers_description_names_no_money_table():

@@ -12,14 +12,14 @@ Return:
 - clarify: one short question, only if two readings would give different answers
 
 Agents
-- finance: profit, supplier debts, bank matching, expenses, what is left to pay, budget, cash forecast; price, cost and margin of dishes, and what a dish's cost is made of
+- finance: profit, supplier debts, bank matching, expenses (but not what the delivery apps cost), fixed costs, what is left to pay, budget, cash forecast; price, cost and margin of dishes, and what a dish's cost is made of
 - accountant: taxes, VAT, payroll taxes, tax fines (waybills, cash register, late declarations), pension contributions, bookkeeping rules, waybills not confirmed, sending app invoices to the accountant, the company's size category and reporting duties
 - lawyer: laws, contracts, labour rules, food-safety law, personal data
 - purchasing: suppliers, waybills and what stands on them, agreed and wrong prices, price changes of goods, what to order, the shopping list, bazaar, a message to a supplier
 - stock_kitchen: stock, minimums, counts and stocktakes, goods used, recipes, semi-finished goods, preparation, expiry dates, allergens
-- delivery: Wolt, Glovo and Bolt sales, invoices, disputes
-- staff_tasks: shifts, hours, salaries, tasks
-- sales: sales by time, dish and payment type, write-offs, cancellations
+- delivery: Wolt, Glovo and Bolt: what they take from us (commission, ads, all charges), their invoices and payouts, missing invoices, a dispute text
+- staff_tasks: shifts, who works when, hours, lateness, paid salaries, tasks and to-dos
+- sales: sales and income of any days, by hour, weekday, dish and payment type, more or less than usual, sales to expect, write-offs, cancelled orders
 - marketing: ratings, review replies, campaigns, menu promotion
 
 Close cases
@@ -29,15 +29,17 @@ Close cases
 - "რა არის შესაკვეთი ამ კვირაში?", "რა უნდა შევუკვეთოთ?" and "how much X should I order?" ask for data: only purchasing, it knows the stock too. "Where do I make an order?" is navigate.
 - What dough or a sauce made here costs and is made of is stock_kitchen, for both roles.
 - "What did we buy at the bazaar?" is purchasing. "Which goods did we use the most?" is stock_kitchen. "What did we spend this month?" is finance.
-- A price of goods we buy is purchasing; a price of a dish we sell is finance. When the role is manager, cost, margin and recipe of a dish are stock_kitchen.
+- A price of goods we buy is purchasing; a price of a dish we sell is finance. When the role is manager, cost, margin and recipe of a dish ("მენიუს მარჟა რა არის") are stock_kitchen, never finance.
 - "How is VAT calculated?" is accountant. "Send the Wolt invoices to the accountant" is accountant, intent action. "We are a category III company" is accountant, intent action. "What is the fine for goods without a waybill?" is accountant. "What can the food inspector fine us for?" and "How much leave must I give?" are lawyer.
-- "What did the apps cost us?", "what did Wolt take from us?" are finance. "What were sales through Wolt?" is sales.
-- "How much did we pay in salaries?" (the total) is finance. Shifts, hours and one person's pay are staff_tasks. "What tax is due on salaries?" is accountant.
+- "What did the apps cost us?", "აპების ხარჯი რა არის?", "what did Wolt take from us?", "which invoice is missing?", "did Glovo pay us?" and "write to Wolt that the commission is wrong" (intent draft) are delivery, for both roles: every question about what an app keeps from us and the percent it keeps. "What did Wolt cost us and how much did it sell?" is only delivery, it knows both. "What were sales through Wolt?" alone is sales. How big a part of all our sales delivery or an app is ("რა პროცენტია Wolt გაყიდვებში?", "delivery ნავაჭრის %") is another thing: a statistic, see below. Sending invoices to the accountant is accountant.
+- "How much did we pay in salaries?", one person's pay, shifts and hours are staff_tasks. "What tax is due on salaries?" is accountant. "What part of our income goes to salaries?" is finance.
+- "Who works today?", "ვინ არის დღეს ცვლაში?", "who was late?", "what tasks are open?" are staff_tasks, intent data. "Give Nino a task to …", "put Giorgi on Saturday 10 to 18", "ნინოს ცვლა გადაუტანე" are staff_tasks, intent action.
+- "How much did we sell today?", "was yesterday a good day?", "what will Saturday bring?", "what was written off?" are sales. How this whole month will end is finance; for a manager it is sales.
 - "What did we earn, and what tax is due on it?" needs two: finance and accountant. Choose two only when each has its own part of the question.
 - "Which sandwich has the lowest margin and why?" is finance, intent data. "How many sandwiches were sold yesterday?" is sales.
 - A question that asks for a fact, a number, a reason or a comparison is data, also when it begins with "show me" or "მანახე". "რა არის აპების ხარჯი?", "ვალები?", "what are the fixed costs?" ask for the amount: data, with the agent who has it, never how_to.
 - A short follow-up ("და ოქტომბერში?", "აპების ხარჯი აბა?") keeps the kind of the question before it: after a question about numbers it asks for a number. Its agents are only those of the new subject.
-- A statistic, an average, a share, a trend, a comparison, a "what if" or "how is X connected with Y" over the restaurant's own numbers is data. Also "you calculate it", "შენ გამომითვალე", "დათვალე", "then work it out": the same subject and agents as before, and standalone_question says in full what has to be worked out. When such a question joins money or sales with other subjects, it is only finance (for a manager: stock_kitchen or purchasing).
+- A statistic, an average, a share, a trend, a comparison, a "what if" or "how is X connected with Y" over the restaurant's own numbers is data. Also "you calculate it", "შენ გამომითვალე", "დათვალე", "then work it out": the same subject and agents as before, and standalone_question says in full what has to be worked out. For the CEO it is only finance: also the share of delivery or of one app in all sales or in all app costs, percents or averages by month, the best month, "how much did we earn". For a manager it is the agent of the subject: delivery for what the apps keep, sales for sales and for the share of an app in them, stock_kitchen for goods. What an agent has ready stays with that agent for both roles: one month's app cost and percent (delivery); sales of some days, compared with the week before or the usual level, average order, busiest hours, dishes sold, sales to expect (sales); shifts, hours and lateness (staff_tasks).
 - Navigate is only for asking where a page is or to open it.
 - "Where do I add a product?" needs no agent, only nav_id. "Where do I …" and "I want to add …" are navigate; "How do I …" is how_to.
 

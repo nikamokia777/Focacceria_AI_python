@@ -145,17 +145,45 @@ async def writeoff_rows(env: Env, frm: str, to: str) -> dict:
     return {"rows": [r for r in rows if frm <= r[0] <= to]}
 
 
+async def cancelled_rows(env: Env, frm: str, to: str) -> dict:
+    rows = [["2026-12-20", "მარგარიტა", 2, 44], ["2026-12-22", "ესპრესო", 3, 15], ["2026-12-22", "პროშუტოს სენდვიჩი", 1, 21]]
+    return {"rows": [r for r in rows if frm <= r[0] <= to]}
+
+
+# shifts typed on our site: person, days ago (below zero: to come), from, to, overtime pay
+PEOPLE = {"e1": ("ნინო ბერიძე", "მზარეული"), "e2": ("გიორგი კაპანაძე", "მიმტანი"), "e3": ("ანა ლომიძე", "პიცაიოლო"), "e4": ("ლუკა მაისურაძე", "ბარისტა")}
+SHIFTS = [*(("e1", n, "09:00", "17:00", 0) for n in (0, 1, 2, 3, 4, 7, 8, 9)), *(("e2", n, "16:00", "00:30", 25 if n == 3 else 0) for n in (0, 2, 3, 5, 8)), *(("e3", n, "11:00", "20:00", 0) for n in (0, 1, 3, 6, -1)), ("e1", -1, "09:00", "17:00", 0)]
+# clock-ins in Syrve: the person, days ago, came, left
+CAME = [("e1", 0, "09:02", ""), ("e3", 0, "11:20", ""), ("e1", 1, "08:55", "17:05"), ("e3", 1, "11:04", "20:10"), ("e1", 2, "09:25", "17:00"), ("e2", 2, "16:00", "00:30"), ("e1", 3, "09:00", "17:00"), ("e2", 3, "16:40", "01:00"), ("e3", 3, "11:35", "20:00")]
+# paid by bank on 28 November and 28 October: made-up personal number, GEL
+SALARIES = {"e1": ("00000000011", 1800), "e2": ("00000000022", 1350.5), "e3": ("00000000033", 1600), "e4": ("00000000044", 900)}
+TASKS = [("ტერასის ნათურების შეცვლა", "გიორგი კაპანაძე", 5, 20), ("Wolt-ის მენიუს ფოტოების განახლება", "ანა ლომიძე", -5, 9), ("მაცივრის ოსტატის გამოძახება", "", 0, 2), ("ახალი ფორმების შეკვეთა", "ნინო ბერიძე", 12, 30)]  # title, who, due days ago, created
+
+
+async def employees(env: Env, month: str) -> dict:
+    """In place of syrve_reports.syrve_employees."""
+    day = DAY.date()
+
+    def at(n, t, night=False):
+        return f"{(day - timedelta(days=n - night)).isoformat()}T{t}:00+04:00" if t else ""
+
+    rows = [{"employeeId": e, "name": PEOPLE[e][0], "from": at(n, a), "to": at(n, b, b < a)} for e, n, a, b in CAME]
+    return {"month": month, "today": day.isoformat(), "shifts": [], "attendance": [r for r in rows if r["from"][:7] == month]}
+
+
 async def out_rows(env: Env, frm: str, to: str) -> dict:
     return _out(frm, to)
 
 
 def instead_of_syrve(put=setattr) -> None:
     """What the services would ask Syrve for, answered here. put: monkeypatch.setattr in tests."""
+    from app.ai.tools import staff as staff_tools
     from app.ai.tools import stock as stock_tools
     from app.services import facts
 
     for where, name, fn in ((stock_tools, "fetch_usage", usage), (stock_tools, "fetch_detail_data", usage_detail), (facts, "fetch_sales", sales_rows), (facts, "fetch_pays", pay_rows), (facts, "fetch_days", day_rows),
-                            (facts, "fetch_dishes", dish_rows), (facts, "fetch_writeoffs", writeoff_rows), (mystorage, "_olap_out", out_rows)):
+                            (facts, "fetch_dishes", dish_rows), (facts, "fetch_writeoffs", writeoff_rows), (mystorage, "_olap_out", out_rows),
+                            (facts, "fetch_cancelled", cancelled_rows), (staff_tools, "syrve_employees", employees)):
         put(where, name, fn)
 
 
@@ -242,7 +270,10 @@ async def fill(env: Env) -> None:
         {"id": "c3", "key": "utilities", "name": "", "dueDay": "20", "providers": [{"id": "p", "name": "", "amount": 1350, "paid": {}}]}]})
     await put("dash:data:variable", {"entries": [{"id": "v1", "date": month(0) + "-01", "type": "jars", "name": "ქილები", "amount": 180, "paid": True},
                                                  {"id": "v2", "date": month(1) + "-11", "type": "packaging", "name": "ყუთები", "amount": 640, "paid": False}]})
-    await put("dash:data:staff", {"employees": []})
+    await put("dash:data:staff", {"employees": [{"id": e, "name": n, "role": r, "pay": "month", "rate": 1500, "pid": SALARIES[e][0], "iban": "", "from": "", "active": True, "line": ""} for e, (n, r) in PEOPLE.items()],
+                                  "shifts": [{"id": f"s{i}", "emp": e, "day": ago(n), "from": a, "to": b, "ot": ot, "note": "ექიმთან იყო" if i == 2 else ""} for i, (e, n, a, b, ot) in enumerate(SHIFTS)]})
+    await put("dash:data:tasks", {"daily": [{"id": "d1", "title": "მაცივრების ტემპერატურის შემოწმება", "assignee": "ნინო ბერიძე", "done": {to: True}}, {"id": "d2", "title": "სალაროს დათვლა დახურვისას", "assignee": "გიორგი კაპანაძე", "done": {}}],
+                                  "overall": [{"id": f"o{i}", "title": t, "assignee": w, "due": ago(d), "done": i == 3, **({"doneAt": ago(13)} if i == 3 else {}), "createdAt": ago(c), "label": "", "note": ""} for i, (t, w, d, c) in enumerate(TASKS)]})
     await put("dash:data:ratings", {"entries": [{"id": f"r{i}", "date": ago(n), "platform": p, "rating": r, "reviews": c, "comment": ""} for i, (n, p, r, c) in enumerate([(60, "wolt", 9.1, 210), (5, "wolt", 9.4, 260), (60, "glovo", 4.5, 80), (5, "glovo", 4.3, 95)])]})
 
     # ── suppliers: waybills and payments
@@ -260,12 +291,29 @@ async def fill(env: Env) -> None:
     await put("dash:bank:settings", {"bogAccounts": [OUR], "historyFrom": start})
     await put("dash:bank:state2", {"cursors": {"bog:" + OUR: to}, "lastSyncAt": to + "T07:10:00.000Z", "errors": {}, "notes": {}})
     await put("dash:bank:rcp", {"t:400000101": ["შპს ნიკალა", "400000101", "GE22TB0000000000000002", "TBCBGE22", 0], "t:400000102": ["შპს ლაქტარი", "400000102", "GE33TB0000000000000003", "TBCBGE22", 0],
-                                "t:300000001": ["შპს ქალაქის ენერგია", "300000001", "GE44TB0000000000000004", "TBCBGE22", 0], "c:GEMO PLUS": ["GEMO PLUS", "", "", "", 0]})
+                                "t:300000001": ["შპს ქალაქის ენერგია", "300000001", "GE44TB0000000000000004", "TBCBGE22", 0], "c:GEMO PLUS": ["GEMO PLUS", "", "", "", 0],
+                                **{"t:" + pid: [PEOPLE[e][0], pid, "", "TBCBGE22", 0] for e, (pid, _) in SALARIES.items()}})
     pay = [("bog:1", 50, 124050, "t:400000101", "ინვოისი"), ("bog:2", 20, 50000, "t:400000101", "ინვოისი"), ("bog:3", 15, 64000, "t:400000102", "ინვოისი"), ("bog:4", 11, 41230, "t:300000001", "დენი")]
     rows = [[i, ago(n), t, rk, p] for i, n, t, rk, p in pay] + [["bog:5", ago(24), 230000, "c:GEMO PLUS", "card", ["3094", ago(24), "", "5411"], OUR]]
+    rows += [[f"bog:s{e}{n}", ago(n), round(gel * 100) - (5000 if n > 30 else 0), "t:" + pid, "ხელფასი"] for e, (pid, gel) in SALARIES.items() for n in (27, 58)]
     for y in {r[1][:4] for r in rows}:
         await put("dash:bank:v2:" + y, [r for r in rows if r[1][:4] == y])
     await _warehouse(env, day)
+
+
+async def trouble(env: Env) -> None:
+    """Something wrong with the delivery apps: Glovo's invoice of 15–29 November never came, Wolt charged 60 ₾ too much commission in its newest one, and one email can't be read."""
+    from app.services.apps import DOCS_KEY, INV_KEY
+
+    index, kept = await env.kv.get(DOCS_KEY, "json"), await env.kv.get(INV_KEY, "json")
+    gone = next(i for i, x in kept["items"].items() if x["rec"]["src"] == "glovo" and x["rec"]["from"] == "2026-11-15")
+    del kept["items"][gone]
+    index["items"] = [d for d in index["items"] if d["id"] != gone] + [{"id": "glovoX", "src": "glovo", "day": "2026-12-23", "files": [{"fid": "x", "name": "x.pdf"}], "links": [], "text": "", "from": "glovo", "subject": "Glovo invoicing report"}]
+    kept["items"]["glovoX"] = {"v": 1, "n": 1, "err": "bad period"}
+    newest = max((x["rec"] for x in kept["items"].values() if x.get("rec") and x["rec"]["src"] == "wolt"), key=lambda x: x["to"])
+    newest["lines"][0]["amt"], newest["payout"] = round(newest["lines"][0]["amt"] + 60, 2), round(newest["payout"] - 60, 2)
+    await env.kv.put(DOCS_KEY, index)
+    await env.kv.put(INV_KEY, kept)
 
 
 async def _warehouse(env: Env, day: date) -> None:

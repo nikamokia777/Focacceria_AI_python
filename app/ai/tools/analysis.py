@@ -23,6 +23,7 @@ from pydantic import Field
 
 from app.ai.check import Known
 from app.ai.tools import ROWS, Args, NotFound, Result, Tool, _alike, _same_bones, gel
+from app.ai.tools import delivery, staff
 from app.ai.tools import finance as money_tools
 from app.ai.tools import menu as menu_tools
 from app.ai.tools import purchasing as buying
@@ -61,7 +62,7 @@ def _weekday(day: str) -> str:
     return NAMES[date.fromisoformat(day).weekday()]
 
 
-# ── money (only the CEO) ─────────────────────────────────────────────────────
+# ── money (months, fixed and variable costs, payments and debts: only the CEO) ─────────────────────────────────────────────────────
 async def _months(env: Env, frm: str, to: str) -> tuple[dict, list[dict], list[str]]:
     d = await profit.load_months(env)
     mine = [m for m in d["months"] if frm[:7] <= m["month"] <= to[:7]]
@@ -81,17 +82,42 @@ async def months(env, frm, to) -> Read:
     return Read(out, w)
 
 
+async def _app_months(env: Env, frm: str, to: str) -> tuple[list[tuple[str, dict]], list[str]]:
+    d = await delivery.load(env)
+    out = [(m, x["apps"]) for m in d["months"] if frm[:7] <= m <= to[:7] and (x := profit.apps_month(d["inv"], d["daily"], m))]
+    w = delivery._unread(d)
+    if out:
+        w.append(f"The apps' costs are known from {out[0][0]}; earlier months are not here (unknown, not zero).")
+    return out, w
+
+
 async def app_months(env, frm, to) -> Read:
-    _, mine, w = await _months(env, frm, to)
-    rows = [[m["month"], app, gel(x["sales"]), gel(x["cost"]), gel(x["est"])] for m in mine if m["apps"] for app, x in m["apps"]["apps"].items() if x["sales"] or x["cost"]]
-    if first := next((m["month"] for m in mine if m["apps"]), None):
-        w.append(f"The apps' costs are known from {first}; earlier months are not here (unknown, not zero).")
-    return Read(rows, w)
+    got, w = await _app_months(env, frm, to)
+    return Read([[m, app, gel(x["sales"]), gel(x["cost"]), gel(x["est"])] for m, a in got for app, x in a.items() if x["sales"] or x["cost"]], w)
 
 
 async def app_costs(env, frm, to) -> Read:
-    _, mine, w = await _months(env, frm, to)
-    return Read([[m["month"], app, money_tools.APP_LINES.get(x["k"], x["k"]), gel(x["amt"])] for m in mine if m["apps"] for app, a in m["apps"]["apps"].items() for x in a["lines"]], w)
+    got, w = await _app_months(env, frm, to)
+    return Read([[m, app, money_tools.APP_LINES.get(x["k"], x["k"]), gel(x["amt"])] for m, a in got for app, o in a.items() for x in o["lines"]], w)
+
+
+async def app_invoices(env, frm, to) -> Read:
+    d = await delivery.load(env)
+    return Read([[i["src"], i["no"], i["from"], i["to"], i.get("day"), gel(i["net"]), gel(delivery.kept(i)), gel(i["payout"])] for i in d["inv"] if frm <= i["to"] <= to], delivery._unread(d))
+
+
+async def shifts(env, frm, to) -> Read:
+    d = await staff.load_staff(env)
+    who = {e["id"]: e for e in d["employees"]}
+    rows = [[s["day"], s["day"][:7], _weekday(s["day"]), (who.get(s.get("emp")) or {}).get("name") or "?", (who.get(s.get("emp")) or {}).get("role") or None, s.get("from"), s.get("to"), rnd(staff.hours(s), 4)]
+            for s in d["shifts"] if frm <= (s.get("day") or "") <= to]
+    return Read(rows, ["Shifts are the plan typed in the Employees tab. A day without a shift may only be not written down."])
+
+
+async def tasks(env, frm, to) -> Read:
+    d, day = await staff.load_tasks(env), today(env)
+    return Read([[(x.get("title") or "")[:200], x.get("assignee") or None, x.get("due") or None, x.get("createdAt") or None, x.get("doneAt") or None if x.get("done") else None, int(bool(x.get("done"))),
+                  int(not x.get("done") and bool(x.get("due")) and x["due"] < day)] for x in d["overall"]])
 
 
 async def fixed_costs(env, frm, to) -> Read:
@@ -235,13 +261,15 @@ STOCK, TYPED, BANK = buying.STOCK_KEYS, money_tools.TYPED, money_tools.BANK
 TABLES = {t.name: t for t in (
     Table("months", "month TEXT, finished INTEGER, days INTEGER, income REAL, food_cost REAL, write_offs REAL, fixed_costs REAL, variable_costs REAL, app_costs REAL, profit REAL",
           "one row a month, the last 12. finished = 0 for this month (days = days so far; its fixed costs are whole). income is all sales, the apps' too", months, "dashboard.monthly", depends=TYPED + BANK, days=YEAR),
-    Table("app_months", "month TEXT, app TEXT, sales REAL, cost REAL, estimated_cost REAL", "what the apps cost us; months before the first invoice are missing. For the apps' share of all sales, or their sales by month, use sales instead. cost = all they kept; estimated_cost = the part of cost without an invoice yet", app_months, "dashboard.monthly", depends=TYPED + BANK, days=YEAR),
-    Table("app_costs", "month TEXT, app TEXT, kind TEXT, amount REAL", "the invoiced part of the apps' cost by kind (commission, ads, refunds …)", app_costs, "dashboard.monthly", days=YEAR),
-    Table("fixed_costs", "month TEXT, name TEXT, amount REAL, estimate INTEGER", "rent, salaries (as one total), utilities …", fixed_costs, "dashboard.fixed", depends=TYPED + BANK, days=YEAR),
+    Table("app_months", "month TEXT, app TEXT, sales REAL, cost REAL, estimated_cost REAL", "what the apps cost us; months before the first invoice are missing. For the apps' share of all sales, or their sales by month, use sales instead. cost = all they kept; estimated_cost = the part of cost without an invoice yet", app_months, "dashboard.monthly", "manager", delivery.KEYS, YEAR),
+    Table("app_costs", "month TEXT, app TEXT, kind TEXT, amount REAL", "the invoiced part of the apps' cost by kind (commission, ads, refunds …)", app_costs, "dashboard.monthly", "manager", delivery.KEYS, YEAR),
+    Table("app_invoices", "app TEXT, invoice TEXT, from_day TEXT, to_day TEXT, came TEXT, sales REAL, kept REAL, payout REAL", "one row an invoice of Wolt, Glovo or Bolt. kept = all its charges, payout = what they have to transfer to us",
+          app_invoices, "dashboard.documents", "manager", delivery.KEYS, YEAR),
+    Table("fixed_costs", "month TEXT, name TEXT, amount REAL, estimate INTEGER", "rent, salaries, utilities …: what a month is CHARGED with in the profit, not what was paid. What was paid in salaries: the tool salaries_paid", fixed_costs, "dashboard.fixed", depends=TYPED + BANK, days=YEAR),
     Table("variable_costs", "day TEXT, type TEXT, name TEXT, amount REAL, paid INTEGER", "typed by hand", variable_costs, "dashboard.variable", depends=("dash:data:variable",), days=YEAR),
     Table("sales", "day TEXT, month TEXT, weekday TEXT, hour INTEGER, pay_type TEXT, channel TEXT, amount REAL, orders INTEGER",
-          "sales by hour and payment type: the table for shares of the apps, of cash and card. channel: wolt, glovo, bolt or restaurant (everything else). An order paid in two ways is counted in two rows: for the number of orders use days", sales, "dashboard.live", days=YEAR),
-    Table("days", "day TEXT, month TEXT, weekday TEXT, sales REAL, orders INTEGER", "one row a day with sales; today is not finished", days, "dashboard.live", days=YEAR),
+          "sales by hour and payment type: the table for shares of the apps, of cash and card. channel: wolt, glovo, bolt or restaurant (everything else). An order paid in two ways is counted in two rows: for the number of orders use days", sales, "dashboard.live", "manager", days=YEAR),
+    Table("days", "day TEXT, month TEXT, weekday TEXT, sales REAL, orders INTEGER", "one row a day with sales; today is not finished", days, "dashboard.live", "manager", days=YEAR),
     Table("payments", "day TEXT, month TEXT, paid_to TEXT, how TEXT, amount REAL", "money that left the bank and the till. how: bank transfer, card, bank fee, cash from the till", paid_out, "dashboard.debts.exp", depends=BANK, days=YEAR),
     Table("debts", "supplier TEXT, waybills REAL, returned REAL, paid REAL, owed REAL", "each supplier's account now; owed below zero = paid too much", debts, "dashboard.debts", depends=(*BANK, "dash:data:staff", waybills.KEY)),
     Table("waybills", "day TEXT, month TEXT, waybill TEXT, supplier TEXT, amount REAL, state TEXT", "one row a waybill, from rs.ge. state: confirmed, not confirmed, rejected", waybill_list, "dashboard.debts", "manager", (waybills.KEY,), YEAR),
@@ -257,6 +285,8 @@ TABLES = {t.name: t for t in (
     Table("dish_sales", 'day TEXT, month TEXT, weekday TEXT, dish TEXT, "group" TEXT, channel TEXT, quantity REAL, amount REAL', "portions sold a day, by channel", dish_sales, "dashboard.menu", "manager", days=90),
     Table("write_offs", "day TEXT, month TEXT, kind TEXT, item TEXT, unit TEXT, quantity REAL, cost REAL", "acts: spoiled, expired, marketing (kind is in Georgian)", write_offs, "dashboard.live", "manager", days=90),
     Table("ratings", "day TEXT, app TEXT, rating REAL, reviews INTEGER", "the apps' ratings, typed by hand", ratings, "dashboard.ratings", "manager", ("dash:data:ratings",), YEAR),
+    Table("shifts", "day TEXT, month TEXT, weekday TEXT, employee TEXT, role TEXT, starts TEXT, ends TEXT, hours REAL", "planned shifts of the Employees tab; the days to come are here too when to_day is later", shifts, "dashboard.employees", "manager", (staff.STAFF_KEY,), 90),
+    Table("tasks", "task TEXT, responsible TEXT, due TEXT, created TEXT, done_on TEXT, done INTEGER, late INTEGER", "tasks with a due day, open and done (not the daily ones)", tasks, "dashboard.tasks", "manager", (staff.TASKS_KEY,)),
 )}
 
 
@@ -430,13 +460,15 @@ async def analyze(env: Env, a: SqlArgs, user) -> Result:
     rows = [[_cell(v) for v in r] for r in rows]
     names = [c if names.count(c) == 1 else f"{c} {i + 1}" for i, c in enumerate(names)]
     w = list(dict.fromkeys(x for r in read for x in r.warnings))
+    if any(t.name == "fixed_costs" for t in tables) and "ხელფას" in f"{rows}{sql}":
+        w.append("Salaries in fixed costs are the sum the month is charged with, not what was paid. If the question is what was PAID, do not use this number: ask salaries_paid.")
     if empty := [t.name for t, r in zip(tables, read, strict=True) if not r.rows]:
         w.append(f"Nothing is known in these days in: {', '.join(empty)}. That is missing data, not zero.")
     data = {"worked_out": a.what, "from_tables": [t.name for t in tables], "rows": [dict(zip(names, r, strict=True)) for r in rows], "rows_in_total": n, "truncated": n > len(rows)}
     if not rows:
         data["note"] = "no row fits the conditions"
     dated = any(t.days for t in tables)
-    waybill = {t.name: next(i for i, c in enumerate(t.columns.split(", ")) if c.startswith("waybill ")) for t in tables if " waybill TEXT" in t.columns}
+    waybill = {t.name: next(i for i, c in enumerate(t.columns.split(", ")) if c.startswith(("waybill ", "invoice "))) for t in tables if " waybill TEXT" in t.columns or " invoice TEXT" in t.columns}
     known = {str(row[waybill[t.name]]) for t, r in zip(tables, read, strict=True) if t.name in waybill for row in r.rows}
     return Result(data, (frm, to) if dated else None, warnings=w, facts=_facts(names, rows), nav_id=tables[0].nav_id, numbers=known)
 
@@ -453,7 +485,7 @@ def _facts(names: list[str], rows: list[list]) -> list[tuple[str, str, str]]:
 def _about(role: str) -> str:
     mine = [t for t in TABLES.values() if role == "ceo" or t.role == "manager"]
     return ("Works out any statistic over the restaurant's data that no other tool gives ready: averages, shares, growth, rankings, comparisons, weekdays and hours, combinations of several subjects, \"what if\" with a number of the question. "
-            "You write one SQLite SELECT, the server calculates. Rules: name the result's columns with AS \"…\" in the language of the reply, with the unit; round nothing; at most 30 rows, so group and sort; put totals into the query too; "
+            "You write one SQLite SELECT, the server calculates. Rules: name the result's columns with AS \"…\" in the language of the reply, with the unit; round nothing; when one number is asked for, the query gives exactly this number in one row, not its parts by month or name; at most 30 rows, so group and sort; put totals into the query too; "
             "amounts are GEL; month is 'YYYY-MM', day 'YYYY-MM-DD', weekday 'Monday'…'Sunday'; multiply by 1.0 before dividing whole numbers and use NULLIF for a divisor; find names with named(column, 'ბურატა') = 1 (any spelling), never with LIKE; "
             "give a share in percent (100.0 * part / whole); a share over several months is the sum of the parts divided by the sum of the wholes; leave this unfinished month out of averages by month and say so; median(x), stddev(x) and corr(x, y) exist; "
             "type no number into the query that is not in the question or in a result.\nTables:\n" + "\n".join(f"- {t.name}({t.columns}): {t.about}" for t in mine))

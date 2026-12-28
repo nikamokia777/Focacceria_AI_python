@@ -19,7 +19,8 @@ from tests.ai.conftest import ask, route
 
 CEO, MANAGER = Person(1, "ceo"), Person(2, "manager")
 OPEN = {"analyze_goods", "agreed_prices", "wrong_prices", "price_changes", "waybill_goods", "current_order", "bazaar_purchases", "order_suggestion", "waybills_month", "stock_levels", "stock_item", "stocktake_differences",
-        "goods_used", "semi_finished", "kitchen_plan", "menu_margins", "dish_cost", "propose_order_lines", "propose_base_price", "propose_stock_minimum", "propose_check_task"}
+        "goods_used", "semi_finished", "kitchen_plan", "menu_margins", "dish_cost", "propose_order_lines", "propose_base_price", "propose_stock_minimum", "propose_check_task",
+        "app_costs", "app_invoices", "app_invoice", "sales_between", "compare_sales", "busy_hours", "dishes_sold", "write_offs", "cancellations", "shifts", "attendance", "tasks", "propose_task", "propose_shift"}
 READ = [("agreed_prices", {}), ("wrong_prices", {}), ("price_changes", {}), ("waybill_goods", {"waybill": "0900000011"}), ("current_order", {}), ("bazaar_purchases", {}), ("order_suggestion", {}), ("waybills_month", {}),
         ("stock_levels", {}), ("stock_item", {"item": "მოცარელა"}), ("stocktake_differences", {}), ("goods_used", {}), ("goods_used", {"item": "მოცარელა"}), ("semi_finished", {}), ("semi_finished", {"name": "ცომი"}), ("kitchen_plan", {})]
 
@@ -317,7 +318,7 @@ async def test_a_minimum_and_a_task_to_check(people, shop):
     assert "already" in await why_not(shop, "propose_stock_minimum", me, item="ბურატა", minimum=30)
     _, _, r = await look(shop, "propose_check_task", me, title="დაითვალეთ პროშუტო")
     await people[1].post(f"/api/assistant/actions/{r.action['id']}/approve")
-    [t] = (await shop.kv.get("dash:data:tasks", "json"))["overall"]
+    t = (await shop.kv.get("dash:data:tasks", "json"))["overall"][-1]
     assert (t["title"], t["label"]) == ("დაითვალეთ პროშუტო", "check")
 
 

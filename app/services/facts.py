@@ -68,8 +68,18 @@ async def fetch_writeoffs(env: Env, frm: str, to: str) -> dict:
     return await with_syrve(env, work)
 
 
+async def fetch_cancelled(env: Env, frm: str, to: str) -> dict:
+    """[day, dish name, portions, menu price] of deleted orders: everything the other reports leave out."""
+    async def work(get, post):
+        left_out = {"OrderDeleted": {"filterType": "ExcludeValues", "values": ["NOT_DELETED"]}}
+        rows = await menu.olap(post, ["OpenDate.Typed", "DishName"], ["DishAmountInt", "DishSumInt"], menu.sales_filters(frm, to, left_out))
+        return {"rows": [[js_str(r.get("OpenDate.Typed") or "")[:10], js_str(r.get("DishName") or "?"), num(r.get("DishAmountInt")), num(r.get("DishSumInt"))] for r in rows]}
+
+    return await with_syrve(env, work)
+
+
 async def rows(env: Env, what: str, frm: str, to: str) -> list:
-    """what: sales, pays, days, dishes or writeoffs. Kept for a few minutes, so the next question about the same days is quick."""
-    fetch = {"sales": fetch_sales, "pays": fetch_pays, "days": fetch_days, "dishes": fetch_dishes, "writeoffs": fetch_writeoffs}[what]
+    """what: sales, pays, days, dishes, writeoffs or cancelled. Kept for a few minutes, so the next question about the same days is quick."""
+    fetch = {"sales": fetch_sales, "pays": fetch_pays, "days": fetch_days, "dishes": fetch_dishes, "writeoffs": fetch_writeoffs, "cancelled": fetch_cancelled}[what]
     d = await cached(env, f"facts-{what}:{frm}:{to}", 120 if frm == to == local_date(env) else KEEP, False, lambda: fetch(env, frm, to))
     return d["rows"]

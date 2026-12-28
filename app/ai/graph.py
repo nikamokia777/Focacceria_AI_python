@@ -30,10 +30,10 @@ from app.ai.rag import search
 from app.core.env import Env
 
 PROMPTS = Path(__file__).parent / "prompts"
-# until they are built: the Labour Code is among the Accountant's laws; Finance knows the sales and what the delivery apps cost
-STANDS_IN = {"lawyer": "accountant", "sales": "finance", "delivery": "finance"}
+# until it is built: the Labour Code is among the Accountant's laws
+STANDS_IN = {"lawyer": "accountant"}
 # whose numbers a page shows: used when the router took a question about them for "how do I …"
-OWNERS = {"dashboard.employees": "staff_tasks", "dashboard.tasks": "staff_tasks", "dashboard.ratings": "marketing", "dashboard.documents": "accountant", "dashboard": "finance", "main": "finance",
+OWNERS = {"dashboard.employees": "staff_tasks", "dashboard.tasks": "staff_tasks", "dashboard.ratings": "marketing", "dashboard.documents": "accountant", "dashboard.live": "sales", "dashboard": "finance", "main": "finance",
           "pricecheck.storage": "stock_kitchen", "pricecheck.semi": "stock_kitchen", "pricecheck.report": "stock_kitchen", "pricecheck.debts": "finance", "pricecheck.settings": "", "pricecheck": "purchasing"}
 KEEP = 6  # messages of the talk that are remembered
 CANDIDATES = 12
@@ -42,7 +42,7 @@ PAGES = {"/": {"ka": "მთავარი", "en": "Main"}, "/dashboard/": {"ka
 
 SAY = {
     "ka": {
-        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. ვპასუხობ მომწოდებლებზე, ფასებზე, შეკვეთებსა და ნაშთებზე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და კერძების მარჟაზე, ასევე გადასახადებსა და ბუღალტერიაზე, კანონის მუხლებით. რა გჭირდებათ?",
+        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. ვპასუხობ გაყიდვებზე, Wolt-ის, Glovo-სა და Bolt-ის ინვოისებზე, მომწოდებლებზე, ფასებზე, შეკვეთებზე, ნაშთებზე, ცვლებსა და დავალებებზე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და ხელფასებზე, ასევე გადასახადებსა და ბუღალტერიაზე, კანონის მუხლებით. რა გჭირდებათ?",
         "two": "ორი ადგილი შეესაბამება. რომელი გჭირდებათ?",
         "ceo": "ეს ინფორმაცია მხოლოდ დირექტორისთვისაა.",
         "later": "ამ კითხვაზე თვითონ პასუხს ჯერ ვერ ვცემ. აქ ნახავთ:",
@@ -58,7 +58,7 @@ SAY = {
         "ceo_part": "კითხვის დანარჩენი ნაწილი მხოლოდ დირექტორისთვისაა.",
     },
     "en": {
-        "hello": "I help with this site: I find the right page or button and explain how things are done. I answer about suppliers, prices, orders and stock. For the CEO I also answer about profit, debts, expenses and dish margins, and about taxes and accounting, with the articles of the law. What do you need?",
+        "hello": "I help with this site: I find the right page or button and explain how things are done. I answer about sales, the invoices of Wolt, Glovo and Bolt, suppliers, prices, orders, stock, shifts and tasks. For the CEO I also answer about profit, debts, expenses and salaries, and about taxes and accounting, with the articles of the law. What do you need?",
         "two": "Two places fit. Which one do you need?",
         "ceo": "This information is only for the CEO.",
         "later": "I can't answer this myself yet. You can see it here:",
@@ -313,6 +313,8 @@ def build(env: Env, models: Models, checkpointer=None):
             if not found:
                 raise next((x for x in got if isinstance(x, BaseException)), None) or Refusal
             f = found[0][1] if len(found) == 1 else await specialist.together(env, models, found, question=state["standalone"], lang=lang, user=user)
+            if len(agents) == 1:  # another specialist may have finished it
+                depends, stamp = f.depends, f.stamp
         except Refusal:
             return {"answer": {**say("refused", lang), "complete": False}}
         except (ModelsDown, usage.NoBudget) as e:

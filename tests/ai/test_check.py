@@ -27,3 +27,9 @@ def test_a_deadline_of_a_law_is_a_day_of_every_year():
     rule = Known("ანგარიშგება წარედგინება არაუგვიანეს 1 ოქტომბრისა")
     assert wrong("1 ოქტომბრამდე", rule) == [] and wrong("October 1", rule) == []
     assert wrong("2 ოქტომბრამდე", rule) and wrong("2027 წლის 1 ოქტომბრამდე", rule)
+
+
+def test_days_of_one_month_written_together():
+    period = Known('{"from":"2026-12-01","to":"2026-12-25"}')
+    assert wrong("1–25.12.2026 და 01-25.12.2026", period) == []
+    assert wrong("2–25.12.2026", period) == ["2–25.12.2026"] and wrong("1–26.12.2026", period) and wrong("1–25.11.2026", period)

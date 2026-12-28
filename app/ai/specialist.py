@@ -21,6 +21,7 @@ from langgraph.config import get_stream_writer
 from pydantic import BaseModel
 
 from app.ai import tools
+from app.ai.access import may_ask
 from app.ai.check import Known, mark, other_language, uncited, wrong
 from app.ai.llm import Models, ModelsDown, provider
 from app.ai.tools import analysis
@@ -33,6 +34,7 @@ from app.services.company import load_company
 log = logging.getLogger("focacceria.ai")
 HERE = Path(__file__).parent
 MODEL_CALLS, TOOL_CALLS = 4, 8
+WHO = {"ceo": "the CEO, who may see everything your tools give", "manager": "a manager. Profit, supplier debts, bank data, salaries and contracts are only for the CEO"}
 LANGUAGES = {"ka": "Georgian", "en": "English"}
 SAY = {"ka": {"plain": "აი, რა ჩანს მონაცემებში:", "nothing": "ამაზე პასუხი ახლა ვერ ვიპოვე: მონაცემები ვერ წავიკითხე. სცადეთ ცოტა ხანში ან ნახეთ თვითონ გვერდზე.",
               "articles": "ზუსტი პასუხი ვერ ჩამოვაყალიბე. ამაზე შეიძლება ეს მუხლები იყოს:",
@@ -49,6 +51,7 @@ class Agent(BaseModel):
     first: str = ""
     effort: str = "low"
     tools: list[str]
+    statistics: str = ""  # the specialist who works out statistics in its place
     company: bool = False  # it must know what is true about the company (services/company.py)
     closing: str = ""  # the key of the line that ends its answers (SAY)
 
@@ -145,7 +148,7 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
     about = f"Company: {await _company(env)}\n" if agent.company else ""
     if quiet := bool(others):
         about += f"Asked at the same time, for their own part of the question: {', '.join(others)}. Answer only your part and say nothing about the rest, also not that it is missing.\n"
-    t = Talk(_system(agent), f"Today: {today(env)}\n{about}Language of the reply: {LANGUAGES[lang]}\n\nRecent messages:\n{said}\n\nQuestion:\n{question}")
+    t = Talk(_system(agent), f"Today: {today(env)}\nThe person asking is {WHO[user.role]}.\n{about}Language of the reply: {LANGUAGES[lang]}\n\nRecent messages:\n{said}\n\nQuestion:\n{question}")
     f = Finding("")
     f.depends = depends(agent)
     f.stamp = await env.kv.stamp(f.depends)  # before anything is read
@@ -236,6 +239,10 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
             if not reply.message.tool_calls:
                 text = reply.text
                 break
+            if agent.statistics and not others and may_ask(user.role, agent.statistics) and any(c["name"].startswith("analyze") for c in reply.message.tool_calls):
+                if shown:
+                    await on_text(None)
+                return await run(env, models, built()[agent.statistics], question=question, lang=lang, talk=talk, user=user)
             # results in the order of the calls, sources numbered in that order too
             if shown:  # words before a lookup are not the reply
                 await on_text(None)
@@ -313,7 +320,7 @@ def _closing(env: Env, agent: Agent, f: Finding, lang: str) -> str:
 
 
 NAMES = {"finance": ("ფინანსები", "Finance"), "accountant": ("ბუღალტერია", "Accounting"), "purchasing": ("შესყიდვები", "Purchasing"),
-         "stock_kitchen": ("საწყობი და სამზარეულო", "Stock and kitchen")}
+         "stock_kitchen": ("საწყობი და სამზარეულო", "Stock and kitchen"), "delivery": ("მიწოდების აპები", "Delivery apps"), "staff_tasks": ("თანამშრომლები და დავალებები", "Staff and tasks"), "sales": ("გაყიდვები", "Sales")}
 
 
 async def together(env: Env, models: Models, found: list[tuple[Agent, Finding]], *, question: str, lang: str, user: Person) -> Finding:

@@ -14,6 +14,7 @@ KV apps:inv = { items: { <doc id>: { v, n, at, rec | err } } }
 
 import math
 import re
+import statistics
 import sys
 from datetime import date, timedelta
 
@@ -263,3 +264,35 @@ async def handle_apps(env: Env, method: str, sub: str, body=None, v_param=None):
     if sub:
         raise ApiError("Not found", 404)
     return await build_apps(env, v_param)
+
+
+# ── invoices that should have come ───────────────────────────────────────────
+LATE = 5  # days after the usual day
+
+
+def missing_invoices(inv: list, daily: dict | None, day: str) -> list[dict]:
+    """Days with an app's sales that no invoice covers, as periods: [{src, from, to, days, sales, late}].
+    late: a newer invoice came already, or the app's usual length of a period and usual delay have passed. Days before the app's first invoice are left out."""
+    out = []
+    for src in APPS:
+        own = sorted((i for i in inv if i["src"] == src and not i.get("corr")), key=lambda i: i["from"])
+        if not own:
+            continue
+
+        def usual(values):
+            return int(statistics.median(values))
+
+        length = usual([(date.fromisoformat(i["to"]) - date.fromisoformat(i["from"])).days + 1 for i in own])
+        delay = usual([max(0, (date.fromisoformat(i["day"]) - date.fromisoformat(i["to"])).days) for i in own if i.get("day")] or [0])
+        groups: list[list] = []
+        for d, v in sorted(((daily or {}).get(src) or {}).items()):
+            if not v or not own[0]["from"] <= d <= day or any(i["from"] <= d <= i["to"] for i in own):
+                continue
+            if not groups or any(groups[-1][-1][0] < i["from"] <= d for i in own):
+                groups.append([])
+            groups[-1].append((d, v))
+        for g in groups:
+            a, z = g[0][0], g[-1][0]
+            late = any(i["from"] > z for i in own) or day > add_days(a, length - 1 + delay + LATE)
+            out.append({"src": src, "from": a, "to": z, "days": len(g), "sales": r2(sum(v for _, v in g)), "late": late})
+    return out

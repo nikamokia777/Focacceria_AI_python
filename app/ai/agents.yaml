@@ -1,19 +1,20 @@
 # first: fast = the quick model chooses the first lookups, and `model` reads the results, looks up more if needed, and writes. Saves seconds.
 # The specialists. One runner (specialist.py) works for all of them: a specialist is only this configuration and a prompt.
 # company: it is told the company's form, VAT and size category. closing: the line Python puts at the end of its answers.
+# statistics: who works out a statistic in its place, when the person may ask that specialist (it has a stronger model and all the tables).
 # model: smart (AI_MODEL_SMART) or fast (AI_MODEL_FAST). Who may ask it: access.py. A specialist that isn't here isn't built yet.
 finance:
   model: smart
   first: fast
   effort: low
-  tools: [analyze, month_profit, profit_by_month, sales_between, supplier_debts, payments_to_check, money_spent, left_to_pay, month_forecast, menu_margins, dish_cost, propose_debt_match, propose_expense_mark]
+  tools: [analyze, month_profit, profit_by_month, sales_between, supplier_debts, payments_to_check, money_spent, left_to_pay, salaries_paid, month_forecast, menu_margins, dish_cost, app_costs, propose_debt_match, propose_expense_mark]
 accountant:
   model: smart
   first: fast
   effort: low
   company: true
   closing: accountant
-  tools: [search_rules, analyze, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, propose_send_documents, propose_company_category]
+  tools: [search_rules, analyze, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, salaries_paid, propose_send_documents, propose_company_category]
 purchasing:
   model: smart
   first: fast
@@ -23,3 +24,17 @@ stock_kitchen:
   model: fast
   effort: low
   tools: [analyze_goods, stock_levels, stock_item, stocktake_differences, goods_used, semi_finished, kitchen_plan, dish_cost, menu_margins, order_suggestion, propose_stock_minimum, propose_check_task, propose_order_lines]
+delivery:
+  model: fast
+  effort: low
+  statistics: finance
+  tools: [analyze_goods, app_costs, app_invoices, app_invoice, sales_between, compare_sales, propose_check_task]
+staff_tasks:
+  model: fast
+  effort: low
+  tools: [analyze_goods, shifts, attendance, tasks, salaries_paid, propose_task, propose_shift]
+sales:
+  model: fast
+  effort: low
+  statistics: finance
+  tools: [analyze_goods, sales_between, compare_sales, busy_hours, dishes_sold, write_offs, cancellations, propose_check_task]

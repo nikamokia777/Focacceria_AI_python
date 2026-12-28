@@ -151,7 +151,7 @@ async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | No
     if not may_use(user.role, tool.role):
         return {"ok": False, "reason": "access denied: this is only for the CEO"}, None
     try:
-        args = tool.args.model_validate(raw)
+        args = tool.args.model_validate({k: v for k, v in raw.items() if v not in ("", None)})  # a quick model writes "" for "not given"
     except ValidationError as e:
         return {"ok": False, "reason": _bad_args(e)}, None
     # after the limit the work goes on: what it reads from Syrve is saved, so the next question is quick
@@ -178,9 +178,9 @@ async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | No
 
 
 def by_name() -> dict[str, Tool]:
-    from app.ai.tools import actions, analysis, documents, finance, menu, purchasing, rules, stock
+    from app.ai.tools import actions, analysis, delivery, documents, finance, menu, purchasing, rules, sales, staff, stock
 
-    return {t.name: t for m in (analysis, finance, menu, documents, rules, purchasing, stock, actions) for t in m.TOOLS}
+    return {t.name: t for m in (analysis, finance, menu, documents, rules, purchasing, stock, delivery, sales, staff, actions) for t in m.TOOLS}
 
 
 def _period(p: tuple[str, str] | None) -> dict | None:
