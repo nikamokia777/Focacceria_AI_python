@@ -115,6 +115,7 @@ async def test_sales_to_expect_are_an_estimate(shop):
 
 async def test_hours_dishes_write_offs_and_cancelled(shop):
     d, _ = await look(shop, "busy_hours")
+    assert d["best_is_above_weakest_by"]["gel"] == round(d["best_weekday"]["average_sales"] - d["weakest_weekday"]["average_sales"], 2)
     assert d["busiest_hours"][0]["hour"] == "19:00–20:00" and d["best_weekday"]["weekday"] == "Saturday" and d["days_with_sales"] == 28
     d, _ = await look(shop, "dishes_sold", from_day="2026-12-24", to_day="2026-12-24", dish="სენდვიჩი")
     sold = {evals_sample.DISHES[k][0]: n for k, n in evals_sample._sold(evals_sample.date(2026, 12, 24)).items() if "სენდვიჩი" in evals_sample.DISHES[k][0]}

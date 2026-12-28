@@ -144,6 +144,11 @@ async def test_the_managers_marketing_limit(shop, people):
     assert not (await look(shop, "campaign_budget", MANAGER, amount=300))[0]["needs_the_ceo"] and (await look(shop, "campaign_budget", MANAGER, amount=300.5))[0]["needs_the_ceo"]
 
 
+def test_a_percent_after_a_month_is_not_a_day():
+    k = Known("2026-10 29 2026-11 29.1")
+    assert wrong("ნოემბერი 29.1%, ოქტომბერი 29%, October 29 ₾", k) == [] and wrong("ოქტომბერი 29", k) and wrong("ოქტომბერი 31%", k)
+
+
 def test_a_gap_in_a_draft_stays_a_gap_and_a_small_number_is_not_a_big_one():
     from app.ai.specialist import tidy
 

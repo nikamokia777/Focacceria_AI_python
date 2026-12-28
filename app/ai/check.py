@@ -86,7 +86,7 @@ def wrong(text: str, known: Known) -> list[str]:
     take(rf"\b(?P<a>\d{{1,2}})(?:-?(?:დან|ლი|იდან))?\s*[–—-]\s*(?P<b>\d{{1,2}})\s+{MONTH}", lambda m: all(known.day(_month(m["m"]), int(m[x])) for x in "ab"))
     take(rf"(?P<y>20\d\d)\s*(?:წლის|წ\.)?\s*(?P<d>\d{{1,2}})\s+{MONTH}", lambda m: known.day(_month(m["m"]), int(m["d"]), int(m["y"])))
     take(rf"\b(?P<d>\d{{1,2}})\s+{MONTH}(?:,?\s+(?P<y>20\d\d))?", lambda m: known.day(_month(m["m"]), int(m["d"]), int(m["y"]) if m["y"] else None))
-    take(rf"\b{MONTH}\s+(?P<d>\d{{1,2}})(?!\d|[.,]\d|{SPACE}\d{{3}})(?:,?\s+(?P<y>20\d\d))?", lambda m: known.day(_month(m["m"]), int(m["d"]), int(m["y"]) if m["y"] else None))
+    take(rf"\b{MONTH}\s+(?P<d>\d{{1,2}})(?!\d|[.,]\d|{SPACE}\d{{3}}|\s*[%₾])(?:,?\s+(?P<y>20\d\d))?", lambda m: known.day(_month(m["m"]), int(m["d"]), int(m["y"]) if m["y"] else None))
     take(rf"(?P<y>20\d\d)\s*(?:წლის|წ\.)?\s*{MONTH}", lambda m: known.month(_month(m["m"]), int(m["y"])))
     take(rf"\b{MONTH}\s+(?P<y>20\d\d)", lambda m: known.month(_month(m["m"]), int(m["y"])))
     for m in NUMBER.finditer(text):

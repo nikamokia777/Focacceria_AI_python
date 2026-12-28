@@ -170,7 +170,8 @@ async def busy_hours(env: Env, a: PeriodArgs, user) -> Result:
     if min(x["days"] for x in by_week) < FEW:
         w.append("Some weekdays stand here fewer than four times: that sample is too small.")
     top, best = sorted(by_hour, key=lambda x: -x["average_a_day"]), sorted(by_week, key=lambda x: -x["average_sales"])
-    return Result({"days_with_sales": len(days), "by_hour": by_hour, "busiest_hours": top[:3], "by_weekday": by_week, "best_weekday": best[0], "weakest_weekday": best[-1]}, (frm, to),
+    return Result({"days_with_sales": len(days), "by_hour": by_hour, "busiest_hours": top[:3], "by_weekday": by_week, "best_weekday": best[0], "weakest_weekday": best[-1],
+                   "best_is_above_weakest_by": {"gel": gel(best[0]["average_sales"] - best[-1]["average_sales"]), "percent": percent(best[0]["average_sales"] - best[-1]["average_sales"], best[-1]["average_sales"])}}, (frm, to),
                   warnings=[*w, "An order belongs to the hour it was opened in.", VAT], facts=[(x["hour"], x["hour"], money(x["average_a_day"])) for x in top[:6]])
 
 
