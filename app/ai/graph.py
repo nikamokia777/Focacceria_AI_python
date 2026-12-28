@@ -31,7 +31,7 @@ from app.core.env import Env
 
 PROMPTS = Path(__file__).parent / "prompts"
 # until it is built: the Labour Code is among the Accountant's laws
-STANDS_IN = {"lawyer": "accountant"}
+STANDS_IN: dict[str, str] = {}  # all specialists are built
 # whose numbers a page shows: used when the router took a question about them for "how do I …"
 OWNERS = {"dashboard.employees": "staff_tasks", "dashboard.tasks": "staff_tasks", "dashboard.ratings": "marketing", "dashboard.documents": "accountant", "dashboard.live": "sales", "dashboard": "finance", "main": "finance",
           "pricecheck.storage": "stock_kitchen", "pricecheck.semi": "stock_kitchen", "pricecheck.report": "stock_kitchen", "pricecheck.debts": "finance", "pricecheck.settings": "", "pricecheck": "purchasing"}
@@ -42,14 +42,14 @@ PAGES = {"/": {"ka": "მთავარი", "en": "Main"}, "/dashboard/": {"ka
 
 SAY = {
     "ka": {
-        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. ვპასუხობ გაყიდვებზე, Wolt-ის, Glovo-სა და Bolt-ის ინვოისებზე, მომწოდებლებზე, ფასებზე, შეკვეთებზე, ნაშთებზე, ცვლებსა და დავალებებზე. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და ხელფასებზე, ასევე გადასახადებსა და ბუღალტერიაზე, კანონის მუხლებით. რა გჭირდებათ?",
+        "hello": "მე ამ საიტზე გეხმარებით: ვიპოვი საჭირო გვერდს ან ღილაკს და აგიხსნით, როგორ კეთდება რამე. ვპასუხობ გაყიდვებზე, Wolt-ის, Glovo-სა და Bolt-ის ინვოისებზე, მომწოდებლებზე, ფასებზე, შეკვეთებზე, ნაშთებზე, ცვლებსა და დავალებებზე, ვწერ პასუხს შეფასებაზე და კამპანიის ტექსტს. დირექტორს ვპასუხობ მოგებაზე, ვალებზე, ხარჯებსა და ხელფასებზე, გადასახადებზე, ბუღალტერიასა და შრომის კანონზე მუხლებით, ასევე თქვენს ხელშეკრულებებზე. რა გჭირდებათ?",
         "two": "ორი ადგილი შეესაბამება. რომელი გჭირდებათ?",
         "ceo": "ეს ინფორმაცია მხოლოდ დირექტორისთვისაა.",
-        "later": "ამ კითხვაზე თვითონ პასუხს ჯერ ვერ ვცემ. აქ ნახავთ:",
+        "later": "ამ კითხვაზე თვითონ პასუხს ვერ გავცემ. აქ ნახავთ:",
         "closest": "ნაბიჯები გზამკვლევში არ წერია. ყველაზე ახლო ადგილია:",
         "not_written": "ამის შესახებ საიტის გზამკვლევში არაფერი წერია.",
-        "later_do": "ამას თვითონ ჯერ ვერ ვაკეთებ. აქ გააკეთებთ:",
-        "later_none": "ამ კითხვაზე პასუხი ჯერ არ შემიძლია. ახლა შემიძლია საჭირო გვერდის ან ღილაკის პოვნა.",
+        "later_do": "ამას თვითონ ვერ ვაკეთებ. აქ გააკეთებთ:",
+        "later_none": "ამაზე პასუხს ვერ გეტყვით: ასეთი მონაცემი აპში არ არის.",
         "unknown": "ასეთი ადგილი საიტზე ვერ ვიპოვე. სცადეთ სხვა სიტყვებით.",
         "down": "ახლა კითხვას ბოლომდე ვერ ვამუშავებ. სიტყვების მიხედვით ყველაზე ახლოს ეს ადგილებია:",
         "budget": "დღევანდელი ლიმიტი ამოიწურა. სიტყვების მიხედვით ყველაზე ახლოს ეს ადგილებია:",
@@ -58,14 +58,14 @@ SAY = {
         "ceo_part": "კითხვის დანარჩენი ნაწილი მხოლოდ დირექტორისთვისაა.",
     },
     "en": {
-        "hello": "I help with this site: I find the right page or button and explain how things are done. I answer about sales, the invoices of Wolt, Glovo and Bolt, suppliers, prices, orders, stock, shifts and tasks. For the CEO I also answer about profit, debts, expenses and salaries, and about taxes and accounting, with the articles of the law. What do you need?",
+        "hello": "I help with this site: I find the right page or button and explain how things are done. I answer about sales, the invoices of Wolt, Glovo and Bolt, suppliers, prices, orders, stock, shifts and tasks, and I draft review replies and campaigns. For the CEO I also answer about profit, debts, expenses and salaries, about taxes, accounting and labour law with the articles of the law, and about your contracts. What do you need?",
         "two": "Two places fit. Which one do you need?",
         "ceo": "This information is only for the CEO.",
-        "later": "I can't answer this myself yet. You can see it here:",
+        "later": "I can't answer this myself. You can see it here:",
         "closest": "The guide has no steps for this. The closest place is:",
         "not_written": "The site's guide says nothing about this.",
-        "later_do": "I can't do this myself yet. You can do it here:",
-        "later_none": "I can't answer this yet. For now I can find the right page or button.",
+        "later_do": "I can't do this myself. You can do it here:",
+        "later_none": "I can't answer this: the app has no such data.",
         "unknown": "I couldn't find such a place on the site. Try other words.",
         "down": "I can't work out the question right now. By its words, these places are the closest:",
         "budget": "Today's limit is used up. By the question's words, these places are the closest:",

@@ -90,6 +90,17 @@ async def propose_company_category(env: Env, a: CategoryArgs, user) -> Result:
     return Result({"prepared": True, "status": card["status"], "note": "A card was made. Nothing is changed until a person approves it."}, action=card)
 
 
+class LimitArgs(Args):
+    limit: float = Field(ge=0, le=100_000, description="GEL for one campaign")
+
+
+async def propose_marketing_limit(env: Env, a: LimitArgs, user) -> Result:
+    if (await load_company(env))["marketing_limit"] == a.limit:
+        raise NotFound("it is so already")
+    card = await actions.propose(env, user, "marketing_limit", {"limit": a.limit})
+    return Result({"prepared": True, "status": card["status"], "note": "A card was made. The limit changes only when the CEO approves it."}, action=card)
+
+
 class OrderLine(Args):
     product: str = Field(min_length=1, max_length=120, description="the product's name as in agreed_prices, order_suggestion or the question")
     supplier: str = Field("", max_length=100, description="only when the same product has several suppliers")
@@ -224,6 +235,8 @@ TOOLS = [
          "dashboard.documents.out", STATUS),
     Tool("propose_company_category", "Prepares a card that saves the company's size category (I to IV), only when the person says which one it is. A person approves it.", CategoryArgs,
          propose_company_category, "dashboard.documents", STATUS),
+    Tool("propose_marketing_limit", "Prepares a card that sets up to what sum the manager may decide about a campaign without the CEO. Only the CEO can ask for it.", LimitArgs, propose_marketing_limit,
+         "dashboard.ratings", STATUS),
     Tool("propose_order_lines", "Prepares a card that puts products into the shopping list, or changes their quantity there. A person approves it.", OrderArgs, propose_order_lines, "pricecheck.orders", STATUS, "manager"),
     Tool("propose_base_price", "Prepares a card that changes one product's agreed price. Only the CEO approves it.", BasePriceArgs, propose_base_price, "pricecheck.products", STATUS, "manager"),
     Tool("propose_stock_minimum", "Prepares a card that sets the minimum of one stock item. A person approves it.", MinimumArgs, propose_stock_minimum, "pricecheck.storage", STATUS, "manager"),

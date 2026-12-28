@@ -6,7 +6,7 @@ same service function the page uses. No model runs in between. The first decisio
 Nothing here can send money, and nothing may be added that does.
 
 Each specialist's types come with that specialist: `task_create`, Finance's `debt_decision` and `expense_mark`, the Accountant's
-`docs_send` and `company_category` (all four CEO only), Purchasing's `order_lines` and `base_price_change` (the price: CEO only), Stock's
+`docs_send` and `company_category`, Marketing's `marketing_limit` (all five CEO only), Purchasing's `order_lines` and `base_price_change` (the price: CEO only), Stock's
 `stock_minimum`, Staff's `shift_change`. A text for a supplier or a delivery app is not an action: it stands in the answer, and a person
 sends it.
 """
@@ -223,6 +223,30 @@ async def _category_run(env: Env, p: CompanyCategory, user: User) -> dict:
     return {"done": True}
 
 
+# ── marketing_limit: up to what sum the manager decides about a campaign ─────
+class MarketingLimit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    limit: float = Field(ge=0, le=100_000)
+
+
+async def _limit_now(env: Env, p: MarketingLimit) -> dict:
+    from app.services.company import load_company
+
+    return {"limit": (await load_company(env))["marketing_limit"]}
+
+
+async def _limit_card(env: Env, p: MarketingLimit) -> Card:
+    old = (await _limit_now(env, p))["limit"]
+    return Card("მარკეტინგის ლიმიტი", "Marketing limit", [{"label_ka": "მენეჯერის ლიმიტი ერთ კამპანიაზე", "label_en": "Manager's limit for one campaign", "before": "—" if old is None else _gel(old), "after": _gel(p.limit)}])
+
+
+async def _limit_run(env: Env, p: MarketingLimit, user: User) -> dict:
+    from app.services.company import save_marketing_limit
+
+    await save_marketing_limit(env, p.limit)
+    return {"done": True}
+
+
 # ── order_lines: products in the shopping list ───────────────────────────────
 class OrderLine(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -395,6 +419,7 @@ TYPES: dict[str, Type] = {
     "expense_mark": Type(ExpenseMark, "ceo", _mark_card, _mark_run, _mark_now),
     "docs_send": Type(DocsSend, "ceo", _docs_card, _docs_run, _docs_now),
     "company_category": Type(CompanyCategory, "ceo", _category_card, _category_run, _category_now),
+    "marketing_limit": Type(MarketingLimit, "ceo", _limit_card, _limit_run, _limit_now),
     "order_lines": Type(OrderLines, "manager", _order_card, _order_run, _order_now),
     "base_price_change": Type(BasePrice, "ceo", _price_card, _price_run, _price_now),
     "stock_minimum": Type(StockMinimum, "manager", _minimum_card, _minimum_run, _minimum_now),

@@ -32,6 +32,8 @@ class Known:
     def __init__(self, *texts: str):
         text = "\n".join(texts)
         self.days = {(int(y), int(m), int(d)) for y, m, d in re.findall(r"\b(20\d\d)-(\d\d)-(\d\d)\b", text)}
+        self.days |= {(int(y), int(m), int(d)) for d, m, y in re.findall(r"(?<![\d.])(\d{1,2})\.(\d{1,2})\.(20\d\d)(?!\d)", text)}  # 31.12.2026 of a contract
+        self.days |= {(int(m["y"]), _month(m["m"]), int(m["d"])) for m in re.finditer(rf"(?P<y>20\d\d)\s*(?:წლის|წ\.)\s*(?P<d>\d{{1,2}})\s+{MONTH}", text, re.I)}
         self.months = {(int(y), int(m)) for y, m in re.findall(r"\b(20\d\d)-(\d\d)\b", text)}
         # "1 ოქტომბრისა" of a law: a day of every year
         self.yearly = {(_month(m["m"]), int(m["d"])) for m in re.finditer(rf"\b(?P<d>\d{{1,2}})\s+{MONTH}", text, re.I)}
@@ -99,6 +101,8 @@ def other_language(text: str, lang: str, question: str = "") -> list[str]:
     """The lines written in another language than the reply's: a quick model now and then slips into Russian or English. Names of products and companies are no reason."""
     if re.search(r"ინგლისურ|რუსულ|ქართულ|\b(?:english|russian|georgian)\b", question, re.I):
         return []  # a text in another language may be what was asked for
+    if lang == "ka" and (len(ENGLISH.findall(question)) >= 3 or len(re.findall("[\u0400-\u04ff]", question)) >= 15):
+        return []  # a pasted review or letter is answered in its own language
     out = []
     for line in text.splitlines():
         ka, ru, en = (len(re.findall(f"[{r}]", line)) for r in ("\u10d0-\u10ff", "\u0400-\u04ff", "A-Za-z"))

@@ -97,3 +97,11 @@ code on the same made-up data, and check that the answers are identical.
   a page with an older copy of a list can't overwrite a newer one (409 `conflict`); `/api/status` needs the login and the API
   documentation pages are closed.
 - **6** — saves that happen at the same moment no longer overwrite each other (each key is changed under a lock).
+
+## The assistant
+
+- Guide for the CEO and the manager, in Georgian: [docs/assistant-guide-ka.md](docs/assistant-guide-ka.md). What is sent to Google and Anthropic: [docs/ai-data-sent.md](docs/ai-data-sent.md).
+- New laws: [knowledge/inbox/README.md](knowledge/inbox/README.md).
+- Contracts for the Lawyer are private: they go only into the app's own database, never into this repository.
+  `uv run python -m app.tools.contract_import "C:/path/rent.docx" --title "იჯარის ხელშეკრულება"` (also `--list` and `--remove --title "…"`).
+- Exams with real models, run by hand: `python -m app.ai.evals`, `evals_route`, `evals_analysis`, `evals_finance`, `evals_accountant`, `evals_stock`, `evals_team`, `evals_last`.

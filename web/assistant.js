@@ -11,9 +11,9 @@
 const STR = {
   ka: {
     name: "ასისტენტი", open: "ასისტენტის გახსნა", close: "დახურვა", fresh: "ახალი საუბარი", past: "წინა საუბრები", big: "გადიდება", small: "დაპატარავება",
-    hello: "რა გჭირდებათ?", hint: "ვპასუხობ გაყიდვებზე, მიწოდების აპებზე, ცვლებსა და დავალებებზე, მომწოდებლებზე, ფასებზე, შეკვეთებსა და ნაშთებზე. ვიპოვი საჭირო გვერდს ან ღილაკსაც.", ph: "დაწერეთ კითხვა", send: "გაგზავნა", stop: "გაჩერება", back: "უკან",
+    hello: "რა გჭირდებათ?", hint: "ვპასუხობ გაყიდვებზე, მიწოდების აპებზე, ცვლებსა და დავალებებზე, მომწოდებლებზე, ფასებზე, შეკვეთებსა და ნაშთებზე. დავწერ პასუხს შეფასებაზე და ვიპოვი საჭირო გვერდს ან ღილაკსაც.", ph: "დაწერეთ კითხვა", send: "გაგზავნა", stop: "გაჩერება", back: "უკან",
     try: ["რა არის შესაკვეთი ამ კვირაში?", "დღეს რამდენი გავყიდეთ?", "ვინ მუშაობს დღეს?", "რომელმა მომწოდებელმა დაგვიწერა არასწორი ფასი?", "რა ვადა იწურება პირველი?", "სად დავამატო ახალი პროდუქტი?"],
-    hint_ceo: "ვპასუხობ მოგებაზე, გაყიდვებზე, ვალებზე, ხარჯებზე, მიწოდების აპებზე, კერძების მარჟაზე, თანამშრომლებზე, გადასახადებზე, შრომის კანონზე, ფასებზე, შეკვეთებსა და ნაშთებზე. ვიპოვი საჭირო გვერდსაც.",
+    hint_ceo: "ვპასუხობ მოგებაზე, გაყიდვებზე, ვალებზე, ხარჯებზე, მიწოდების აპებზე, კერძების მარჟაზე, თანამშრომლებზე, გადასახადებზე, შრომის კანონზე, ხელშეკრულებებზე, მარკეტინგზე, ფასებზე, შეკვეთებსა და ნაშთებზე. ვიპოვი საჭირო გვერდსაც.",
     try_ceo: ["რომელ კერძს აქვს ყველაზე პატარა მარჟა და რატომ?", "ამ თვის მოგება რამდენია და რა ამცირებს?", "რამდენი გვმართებს მომწოდებლების?", "როდემდე უნდა გადავიხადოთ დღგ?", "სად დავამატო ახალი პროდუქტი?"],
     think: "ვფიქრობ…", left: n => `დარჩა ${n} სიმბოლო`, sources: "წყაროები", good: "კარგი პასუხია", bad: "ცუდი პასუხია", thanks: "გმადლობთ", why: "რა იყო არასწორი?", tell: "გაგზავნა",
     go: x => x, wait: "გასამტკიცებელია", yes: "დამტკიცება", no: "უარყოფა", until: x => `ძალაშია ${x}-მდე`,
@@ -27,9 +27,9 @@ const STR = {
   },
   en: {
     name: "Assistant", open: "Open the assistant", close: "Close", fresh: "New chat", past: "Earlier chats", big: "Expand", small: "Make smaller",
-    hello: "What do you need?", hint: "I answer about sales, delivery apps, shifts and tasks, suppliers, prices, orders and stock. I also find the right page or button.", ph: "Write a question", send: "Send", stop: "Stop", back: "Back",
+    hello: "What do you need?", hint: "I answer about sales, delivery apps, shifts and tasks, suppliers, prices, orders and stock. I draft review replies, and I also find the right page or button.", ph: "Write a question", send: "Send", stop: "Stop", back: "Back",
     try: ["What do we need to order this week?", "How much did we sell today?", "Who is working today?", "Which supplier charged a wrong price?", "What expires first?", "Where do I add a new product?"],
-    hint_ceo: "I answer about profit, sales, debts, expenses, delivery apps, dish margins, staff, taxes, labour law, prices, orders and stock. I also find the right page.",
+    hint_ceo: "I answer about profit, sales, debts, expenses, delivery apps, dish margins, staff, taxes, labour law, contracts, marketing, prices, orders and stock. I also find the right page.",
     try_ceo: ["Which dish has the smallest margin and why?", "What is this month's profit and what lowers it?", "How much do we owe suppliers?", "By when must we pay VAT?", "Where do I add a new product?"],
     think: "Thinking…", left: n => `${n} characters left`, sources: "Sources", good: "Good answer", bad: "Bad answer", thanks: "Thank you", why: "What was wrong?", tell: "Send",
     go: x => `Open ${x}`, wait: "Waiting for approval", yes: "Approve", no: "Reject", until: x => `Valid until ${x}`,

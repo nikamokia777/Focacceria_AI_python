@@ -38,10 +38,10 @@ WHO = {"ceo": "the CEO, who may see everything your tools give", "manager": "a m
 LANGUAGES = {"ka": "Georgian", "en": "English"}
 SAY = {"ka": {"plain": "აი, რა ჩანს მონაცემებში:", "nothing": "ამაზე პასუხი ახლა ვერ ვიპოვე: მონაცემები ვერ წავიკითხე. სცადეთ ცოტა ხანში ან ნახეთ თვითონ გვერდზე.",
               "articles": "ზუსტი პასუხი ვერ ჩამოვაყალიბე. ამაზე შეიძლება ეს მუხლები იყოს:",
-              "accountant": "სანამ იმოქმედებთ, დაადასტურეთ ბუღალტერთან.", "old": "კანონის ტექსტი შენახულია {}. შეამოწმეთ, ახალი ვერსია ხომ არ გამოვიდა."},
+              "accountant": "სანამ იმოქმედებთ, დაადასტურეთ ბუღალტერთან.", "lawyer": "ეს იურისტის რჩევა არ არის. სანამ იმოქმედებთ, დაადასტურეთ იურისტთან.", "old": "კანონის ტექსტი შენახულია {}. შეამოწმეთ, ახალი ვერსია ხომ არ გამოვიდა."},
        "en": {"plain": "Here is what the data shows:", "nothing": "I couldn't find the answer now: the data could not be read. Try again soon, or look at the page itself.",
               "articles": "I couldn't write an exact answer. These articles may be about it:",
-              "accountant": "Before you act, an accountant must confirm this.", "old": "The law's text was saved on {}. Check whether a newer version has come out."}}
+              "accountant": "Before you act, an accountant must confirm this.", "lawyer": "This is not a lawyer's advice. Before you act, a lawyer must confirm this.", "old": "The law's text was saved on {}. Check whether a newer version has come out."}}
 OLD_DAYS = 60  # a law saved longer ago than this may have a newer version
 
 
@@ -320,7 +320,8 @@ def _closing(env: Env, agent: Agent, f: Finding, lang: str) -> str:
 
 
 NAMES = {"finance": ("ფინანსები", "Finance"), "accountant": ("ბუღალტერია", "Accounting"), "purchasing": ("შესყიდვები", "Purchasing"),
-         "stock_kitchen": ("საწყობი და სამზარეულო", "Stock and kitchen"), "delivery": ("მიწოდების აპები", "Delivery apps"), "staff_tasks": ("თანამშრომლები და დავალებები", "Staff and tasks"), "sales": ("გაყიდვები", "Sales")}
+         "stock_kitchen": ("საწყობი და სამზარეულო", "Stock and kitchen"), "delivery": ("მიწოდების აპები", "Delivery apps"), "staff_tasks": ("თანამშრომლები და დავალებები", "Staff and tasks"), "sales": ("გაყიდვები", "Sales"),
+         "lawyer": ("სამართალი", "Legal"), "marketing": ("მარკეტინგი", "Marketing")}
 
 
 async def together(env: Env, models: Models, found: list[tuple[Agent, Finding]], *, question: str, lang: str, user: Person) -> Finding:

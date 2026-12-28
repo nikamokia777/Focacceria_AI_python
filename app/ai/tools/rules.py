@@ -15,16 +15,24 @@ from app.core.clock import today
 from app.core.env import Env
 
 COLLECTIONS = ("law", "accounting")
-BOOKS = {"tax_code": 1043717, "labour_code": 1155567, "pension_law": 4280127, "accounting_law": 3311504}
+BOOKS = {"tax_code": 1043717, "labour_code": 1155567, "pension_law": 4280127, "accounting_law": 3311504,
+         # these work as soon as a person saves the file (knowledge/inbox/README.md)
+         "entrepreneurs_law": 5230186, "food_safety_code": 1659434, "food_hygiene_rules": 1007830, "food_information_allergens": 3328780, "food_traceability": 3047408,
+         "consumer_law": 5420598, "personal_data_law": 5827307, "advertising_law": 31840}
 MOST, MOST_TOKENS, MORE = 5, 3000, 8
 UP = str.maketrans("0123456789", search.RAISED)
 
 
 class RuleArgs(Args):
     query: str = Field(min_length=2, max_length=300, description="what the rule is about, in Georgian and in the words a law would use")
-    document: Literal["tax_code", "labour_code", "pension_law", "accounting_law"] | None = Field(None, description="only this document; empty = all of them")
+    document: Literal[tuple(BOOKS)] | None = Field(None, description="only this document; empty = all of them")
     article: str | None = Field(None, pattern=rf"^\d{{1,3}}(?:[{search.RAISED}]{{1,2}}|\^\d{{1,2}})?$", description="to read one article: its number, like 168 or 133²; document is needed with it")
     on_date: str | None = Field(None, pattern=DAY, description="YYYY-MM-DD, only when the question is about an earlier date")
+
+
+def missing() -> list[str]:
+    have = {x.id for x in law.laws()}
+    return [k for k, i in BOOKS.items() if i not in have]
 
 
 def _day(iso: str) -> str:
@@ -32,6 +40,8 @@ def _day(iso: str) -> str:
 
 
 async def search_rules(env: Env, a: RuleArgs, user) -> Result:
+    if a.document and a.document in missing():
+        raise NotFound(f"the text of {a.document} is not saved in the app yet. Do not answer from memory: say that this law is not in the app and where it can be read (matsne.gov.ge)")
     day, on = today(env), a.on_date or today(env)
     books = [x for x in law.laws() if not a.document or x.id == BOOKS[a.document]]
     # no saved version is that old: today's text is shown, and an article that was changed since then is pointed out
@@ -75,7 +85,7 @@ async def search_rules(env: Env, a: RuleArgs, user) -> Result:
 
 
 TOOLS = [
-    Tool("search_rules", "Searches the official texts: Tax Code, Labour Code, Law on Funded Pensions, Law on Accounting, Reporting and Audit. Gives the articles in force. "
-         "Not here: orders of the Finance Minister (forms, waybill and cash register rules), guides of the Revenue Service, accounting standards.",
+    Tool("search_rules", "Searches the official texts: " + ", ".join(dict.fromkeys(x.title_en for x in law.laws())) + ". Gives the articles in force. "
+         "Not saved yet: " + ", ".join(missing()) + ". Not here at all: orders of the Finance Minister (forms, waybill and cash register rules), guides of the Revenue Service, accounting standards.",
          RuleArgs, search_rules, "dashboard.documents", ("ვეძებ კანონში…", "Looking in the law…")),
 ]

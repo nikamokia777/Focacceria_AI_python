@@ -15,13 +15,13 @@ Return:
 Agents
 - finance: profit, supplier debts, bank matching, expenses (but not what the delivery apps cost), fixed costs, what is left to pay, budget, cash forecast; price, cost and margin of dishes, and what a dish's cost is made of
 - accountant: taxes, VAT, payroll taxes, tax fines (waybills, cash register, late declarations), pension contributions, bookkeeping rules, waybills not confirmed, sending app invoices to the accountant, the company's size category and reporting duties
-- lawyer: laws, contracts, labour rules, food-safety law, personal data
+- lawyer: laws, the restaurant's contracts (rent, supply, employment: terms, ends, penalties, risks), labour rules (leave, dismissal, overtime), food-safety law, consumer rights, personal data, letters about them
 - purchasing: suppliers, waybills and what stands on them, agreed and wrong prices, price changes of goods, what to order, the shopping list, bazaar, a message to a supplier
 - stock_kitchen: stock, minimums, counts and stocktakes, goods used, recipes, semi-finished goods, preparation, expiry dates, allergens
 - delivery: Wolt, Glovo and Bolt: what they take from us (commission, ads, all charges), their invoices and payouts, missing invoices, a dispute text
 - staff_tasks: shifts, who works when, hours, lateness, paid salaries, tasks and to-dos
 - sales: sales and income of any days, by hour, weekday, dish and payment type, more or less than usual, sales to expect, write-offs, cancelled orders
-- marketing: ratings, review replies, campaigns, menu promotion
+- marketing: ratings, review replies, campaigns, social posts, what to promote, what a discount or an offer would cost, a marketing budget and the manager's limit for it
 
 Close cases
 - "How much do we owe X?" is finance. "Is X's price right?" is purchasing.
@@ -33,6 +33,8 @@ Close cases
 - A price of goods we buy is purchasing; a price of a dish we sell is finance. When the role is manager, cost, margin and recipe of a dish ("მენიუს მარჟა რა არის") are stock_kitchen, never finance.
 - "How is VAT calculated?" is accountant. "Send the Wolt invoices to the accountant" is accountant, intent action. "We are a category III company" is accountant, intent action. "What is the fine for goods without a waybill?" is accountant. "What can the food inspector fine us for?" and "How much leave must I give?" are lawyer.
 - "What did the apps cost us?", "აპების ხარჯი რა არის?", "what did Wolt take from us?", "which invoice is missing?", "did Glovo pay us?" and "write to Wolt that the commission is wrong" (intent draft) are delivery, for both roles: every question about what an app keeps from us and the percent it keeps. "What did Wolt cost us and how much did it sell?" is only delivery, it knows both. "What were sales through Wolt?" alone is sales. How big a part of all our sales delivery or an app is ("რა პროცენტია Wolt გაყიდვებში?", "delivery ნავაჭრის %") is another thing: a statistic, see below. Sending invoices to the accountant is accountant.
+- "Reply to this review: …" and "write a post about our focaccia" are marketing, intent draft. "What happens if we make the margarita 20% cheaper?", "two coffees and the third free, what would it cost us?", "which dish should we promote?", "what is our rating on Wolt?" are marketing, intent data, for both roles: a discount, a gift or an offer is always marketing, never finance. "The manager's marketing limit is 300 GEL" is marketing, intent action.
+- "When does the rent contract end?", "check this clause", "what does the contract say about a delay?" are lawyer. An offence of tax rules is accountant.
 - "How much did we pay in salaries?", one person's pay, shifts and hours are staff_tasks. "What tax is due on salaries?" is accountant. "What part of our income goes to salaries?" is finance.
 - "Who works today?", "ვინ არის დღეს ცვლაში?", "who was late?", "what tasks are open?" are staff_tasks, intent data. "Give Nino a task to …", "put Giorgi on Saturday 10 to 18", "ნინოს ცვლა გადაუტანე" are staff_tasks, intent action.
 - "How much did we sell today?", "was yesterday a good day?", "what will Saturday bring?", "what was written off?" are sales. How this whole month will end is finance; for a manager it is sales.

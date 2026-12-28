@@ -316,7 +316,8 @@ async def test_charged_is_not_paid(shop):
     assert not any("not what was paid" in w for w in out["warnings"])
 
 
-def test_each_specialist_gets_its_own_part():
+def test_each_specialist_gets_its_own_part(monkeypatch):
+    from app.ai import graph
     from app.ai.graph import Route, part_of
 
     two = Route(**route(agents=["sales", "staff_tasks"], parts=["რამდენი გავყიდეთ?", "ვინ მუშაობს?"]))
@@ -324,5 +325,6 @@ def test_each_specialist_gets_its_own_part():
     assert part_of(Route(**route(agents=["sales", "staff_tasks"], parts=["მხოლოდ ერთი"])), "sales", "მთელი") == "მთელი"
     assert part_of(Route(**route(agents=["sales", "staff_tasks"], parts=["", "ვინ?"])), "sales", "მთელი") == "მთელი"
     assert part_of(Route(**route(agents=["sales"], parts=["სხვა"])), "sales", "მთელი") == "მთელი"
+    monkeypatch.setattr(graph, "STANDS_IN", {"lawyer": "accountant"})
     law = Route(**route(agents=["lawyer", "accountant"], parts=["შვებულება?", "დღგ?"]))
-    assert part_of(law, "accountant", "მთელი") == "შვებულება?\nდღგ?"  # the lawyer isn't built yet
+    assert part_of(law, "accountant", "მთელი") == "შვებულება?\nდღგ?"  # one who answers for another

@@ -38,3 +38,15 @@ sales:
   effort: low
   statistics: finance
   tools: [analyze_goods, sales_between, compare_sales, busy_hours, dishes_sold, write_offs, cancellations, propose_check_task]
+lawyer:
+  model: smart
+  first: fast
+  effort: low
+  company: true
+  closing: lawyer
+  tools: [search_rules, contracts_list, contract_text]
+marketing:
+  model: smart
+  first: fast
+  effort: low
+  tools: [ratings, offer_cost, menu_margins, dish_cost, dishes_sold, stock_levels, campaign_budget, analyze_goods, propose_marketing_limit]

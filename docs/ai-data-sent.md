@@ -16,6 +16,11 @@ Only when somebody asks the assistant something. Nothing is sent by itself, and 
 | Purchasing: the answer | Google | the same, and the results of the tools below |
 | Stock and kitchen: the look-ups and the answer | Anthropic | the question, the last messages of this chat, the names of the tools and the results of the tools below |
 | Delivery, Sales, Staff and tasks: the look-ups and the answer | Anthropic | the question, the last messages of this chat, the names of the tools and the results of the tools below |
+| Lawyer: choosing what to look up | Anthropic | the question, the last messages of this chat, the names of the tools, "LLC, VAT payer" and the size category |
+| Lawyer: searching the laws | Google | the words to search for |
+| Lawyer: the answer | Google | the same, and the results of the tools below: **also clauses of the restaurant's contracts** |
+| Marketing: choosing what to look up | Anthropic | the question (also a review pasted into it, with the guest's name if it stands there), the last messages of this chat, the names of the tools |
+| Marketing: the answer | Google | the same, and the results of the tools below |
 | A question for several | Anthropic | the finished answers, to join them into one |
 
 Every specialist is also told the role of the person (CEO or manager), not the name.
@@ -48,6 +53,26 @@ It also uses `analyze`, `month_profit`, `profit_by_month`, `supplier_debts`, `mo
 | `documents_list` | Wolt, Glovo and Bolt reports: subject and date of the email, number of files, whether it was sent. Not the files, not the email's text, not the accountant's address |
 | `waybills_month` | suppliers' names, amounts and numbers of waybills of one month |
 | `propose_send_documents`, `propose_company_category` | which documents, or which category, stand on the card |
+
+## The Lawyer's tools (only for the CEO)
+
+| Tool | What its result holds |
+|---|---|
+| `search_rules` | at most 5 passages of public laws |
+| `contracts_list` | titles of the saved contracts, how many clauses each has |
+| `contract_text` | clauses of one contract: at most 10 about the subject, or one clause. When a review of the whole contract is asked for, all of it, part by part. It may hold names, addresses and sums; account, personal and phone numbers are cut out |
+
+The contracts are kept only in the app's own database. They are not in the code and not on GitHub. When no contract was added, nothing of one is sent.
+
+## The tools of Marketing (for the CEO and the manager)
+
+It also uses `menu_margins`, `dish_cost`, `dishes_sold`, `stock_levels` and `analyze_goods`.
+
+| Tool | What its result holds |
+|---|---|
+| `ratings` | the ratings typed into the Ratings tab: app, rating, number of reviews, date. Not the comment |
+| `offer_cost` | one dish: price, cost, margin before and after the offer, portions sold |
+| `campaign_budget`, `propose_marketing_limit` | the sum, and the limit up to which the manager decides |
 
 ## The tools of Delivery, Sales, and Staff and tasks (for the CEO and the manager)
 

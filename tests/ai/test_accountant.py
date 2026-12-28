@@ -232,9 +232,9 @@ async def test_when_one_fails_the_other_still_answers_and_it_is_said(shop, peopl
     assert len(script.calls) == 2  # half an answer is not saved
 
 
-async def test_a_question_for_the_lawyer_goes_to_the_accountant_until_there_is_one(shop, people, script):
+async def test_a_question_for_the_lawyer_goes_to_the_lawyer(shop, people, script):
     q = "რამდენი დღე შვებულება ეკუთვნის?"
-    script.answers = [accountant(q, ("lawyer",)), [("waybills_month", {})], "არ ვიცი.", accountant(q, ("lawyer",))]
+    script.answers = [accountant(q, ("lawyer",)), [("contracts_list", {})], "არ ვიცი.", accountant(q, ("lawyer",))]
     assert "არ ვიცი." in (await ask(people[0], q))["text"] and len(script.calls) == 3
     assert "არ ვიცი." not in (await ask(people[1], q))["text"] and len(script.calls) == 4  # not for the manager
 

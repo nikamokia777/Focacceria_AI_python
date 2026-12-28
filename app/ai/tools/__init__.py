@@ -178,9 +178,9 @@ async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | No
 
 
 def by_name() -> dict[str, Tool]:
-    from app.ai.tools import actions, analysis, delivery, documents, finance, menu, purchasing, rules, sales, staff, stock
+    from app.ai.tools import actions, analysis, delivery, documents, finance, legal, marketing, menu, purchasing, rules, sales, staff, stock
 
-    return {t.name: t for m in (analysis, finance, menu, documents, rules, purchasing, stock, delivery, sales, staff, actions) for t in m.TOOLS}
+    return {t.name: t for m in (analysis, finance, menu, documents, rules, purchasing, stock, delivery, sales, staff, legal, marketing, actions) for t in m.TOOLS}
 
 
 def _period(p: tuple[str, str] | None) -> dict | None:
