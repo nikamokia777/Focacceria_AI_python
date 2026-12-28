@@ -640,6 +640,7 @@ table.doc-xl th, table.doc-xl td { padding: 4px 8px; white-space: nowrap; text-t
 .mo-table th { white-space: normal; vertical-align: bottom; }
 .mo-table th, .mo-table td { padding-left: 8px; padding-right: 8px; }
 .mo-table .ap-approx { display: block; }
+.mo-vat { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .mo-row { cursor: pointer; }
 .mo-row:hover td { background: var(--surface-2); }
 .mo-row.on td { background: var(--accent-soft); }

@@ -32,7 +32,7 @@ When one company doesn't answer, the other gets the same things instead.
 | Tool | What its result holds |
 |---|---|
 | `analyze` | only the result of a calculation (at most 30 rows). It is worked out on our server from: months, the apps' costs, fixed and variable costs, sales by day, hour and payment type, payments (salaries as one sum a day, without names), debts, and everything in `analyze_goods` |
-| `month_profit` | one month's income, food cost, write-offs, fixed and variable costs by name, what the delivery apps kept, profit. Salaries as one total, without people |
+| `month_profit` | one month's income, food cost, write-offs, fixed and variable costs by name, what the delivery apps kept, profit, VAT inside the sales. Salaries as one total, without people |
 | `profit_by_month` | the same totals for 12 months |
 | `supplier_debts` | suppliers' names, how much we owe, numbers, dates and amounts of unpaid waybills |
 | `payments_to_check` | unmatched payments: payee's name, date, amount, possible suppliers |

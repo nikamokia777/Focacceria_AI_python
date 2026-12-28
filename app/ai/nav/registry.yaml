@@ -109,8 +109,8 @@
   kind: tab
   title: {ka: "თვიური შემოსავალი", en: "Monthly income"}
   description:
-    ka: "შემოსავალი და მოგება თვეების მიხედვით. მოგება = შემოსავალი − საკვები − ჩამოწერები − ფიქსირებული − ცვლადი − აპების ხარჯი. თვეზე დაჭერით ჩანს ჩამოწერები და რა დააკავეს Wolt-მა, Glovo-მ და Bolt-მა, ინვოისების შემოწმებით."
-    en: "Income and profit by month. Profit = income − food − write-offs − fixed − variable − app costs. Click a month to see its write-offs and what Wolt, Glovo and Bolt kept, with the invoice check."
+    ka: "შემოსავალი და მოგება თვეების მიხედვით. მოგება = შემოსავალი − საკვები − ჩამოწერები − ფიქსირებული − ცვლადი − აპების ხარჯი. მოგების ქვეშ ჩანს დღგ გაყიდვებზე და მოგება დღგ-ს შემდეგ. თვეზე დაჭერით ჩანს ჩამოწერები და რა დააკავეს Wolt-მა, Glovo-მ და Bolt-მა, ინვოისების შემოწმებით."
+    en: "Income and profit by month. Profit = income − food − write-offs − fixed − variable − app costs. Under the profit: VAT on sales and the profit after VAT. Click a month to see its write-offs and what Wolt, Glovo and Bolt kept, with the invoice check."
   questions: ["წინა თვის მოგება სად ვნახო?", "რამდენი დააკავა Wolt-მა, სად ჩანს?", "სად მოწმდება Glovo-ს ინვოისი ბანკთან?", "where is last month's profit?", "what did Wolt, Glovo and Bolt take from us?", "compare income by month"]
 - id: dashboard.monthly.export
   page: /dashboard/

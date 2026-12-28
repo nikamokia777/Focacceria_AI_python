@@ -143,6 +143,8 @@ const T = {
     this_month: "ეს თვე", last_month: "წინა თვე", profit_this_month: "მოგება ამ თვეში",
     monthly_sub: "შემოსავალი Syrve-დან. მოგება = შემოსავალი − საკვები − ჩამოწერები − ფიქსირებული − ცვლადი − აპების ხარჯი. დააჭირეთ თვეს, რომ ნახოთ ჩამოწერები, Wolt, Glovo და Bolt.",
     writeoffs: "ჩამოწერები", wo_spoiled: "გაფუჭებული პროდუქცია", wo_expired: "ვადაგასული პროდუქცია", wo_marketing: "მარკეტინგი", wo_load_failed: "ჩამოწერები Syrve-დან ვერ ჩაიტვირთა — მოგებას არ აკლდება",
+    vat_sales: "დღგ გაყიდვებზე", vat_inside: "შემოსავლის შიგნითაა", vat_word: "დღგ", vat_after_short: "დღგ-ს შემდეგ", vat_after: "მოგება დღგ-ს შემდეგ",
+    vat_note: "დღგ გაყიდვებზე = შემოსავალი − შემოსავალი ÷ 1.18. შესყიდვებზე გადახდილი დღგ აქ არ აკლდება, ამიტომ ეს არ არის გადასახდელი დღგ და რეალური შედეგი შეიძლება უკეთესი იყოს. ზუსტ თანხას ბუღალტერი ითვლის.",
     apps_cost: "აპების ხარჯი", ap_title: "მიტანის სერვისები", ap_approx: "დაახლოებით", ap_total: "სულ",
     ap_sales: "გაყიდვები Syrve-ში", ap_deducted: "აპებმა დააკავეს", ap_left: "დაგვრჩა", ap_of_sales: "გაყიდვების {p}%", ap_head_inv: "ინვოისების მიხედვით",
     ap_gross: "გაყიდვები სრული ფასით", ap_promo: "ჩვენი ფასდაკლებები", ap_net: "გაყიდვები ფასდაკლების შემდეგ",
@@ -432,6 +434,8 @@ const T = {
     this_month: "This month", last_month: "Last month", profit_this_month: "Profit this month",
     monthly_sub: "Income from Syrve. Profit = income − food − write-offs − fixed − variable − app costs. Click a month to see write-offs, Wolt, Glovo and Bolt.",
     writeoffs: "Write-offs", wo_spoiled: "Spoiled products", wo_expired: "Expired products", wo_marketing: "Marketing", wo_load_failed: "Write-offs couldn't be loaded from Syrve — not subtracted from profit",
+    vat_sales: "VAT on sales", vat_inside: "already inside the income", vat_word: "VAT", vat_after_short: "after VAT", vat_after: "Profit after VAT",
+    vat_note: "VAT on sales = income − income ÷ 1.18. The VAT paid on purchases is not taken off here, so this is not the VAT to pay, and the real result may be better. The accountant works out the exact amount.",
     apps_cost: "App costs", ap_title: "Delivery services", ap_approx: "approx.", ap_total: "Total",
     ap_sales: "Sales in Syrve", ap_deducted: "Kept by the apps", ap_left: "Left for us", ap_of_sales: "{p}% of sales", ap_head_inv: "By the invoices",
     ap_gross: "Sales at full price", ap_promo: "Our own discounts", ap_net: "Sales after discounts",
@@ -1040,6 +1044,8 @@ const WO_KINDS = ["spoiled", "expired", "marketing"];
 // delivery apps keep (apps: the month from AppInvoices.month; null when there are no invoices that early).
 // Supplier goods typed into Variable costs are left out when Syrve's food cost is known:
 // that food is already in the food cost and would otherwise count twice.
+// VAT is not taken off the profit; it is given beside it. Prices hold it already, so VAT on sales = income − income ÷ 1.18.
+// The VAT paid on purchases is not known here: this is not the VAT to pay.
 function monthProfit(m, fixedTotal, vr, apps = null) {
   const inMonth = vr.entries.filter(e => (e.date || "").startsWith(m.month));
   const goods = inMonth.filter(e => e.type === "goods").reduce((a, e) => a + n(e.amount), 0);
@@ -1049,8 +1055,9 @@ function monthProfit(m, fixedTotal, vr, apps = null) {
   const appsCost = apps ? apps.total.cost : 0;
   // without Syrve's cost the bought goods stand in for the food, and they already contain what was written off
   const writeoff = fromSyrve && m.writeoffs ? WO_KINDS.reduce((a, k) => a + n(m.writeoffs[k]), 0) : 0;
+  const profit = n(m.income) - food - writeoff - fixedTotal - (fromSyrve ? other : 0) - appsCost, vat = n(m.income) - n(m.income) / 1.18;
   return { food, writeoff, woFailed: fromSyrve && !m.writeoffs, fromSyrve, fixed: fixedTotal, variable: fromSyrve ? other : 0, hasApps: !!apps && (apps.total.sales > 0 || appsCost > 0), appsCost, appsEst: apps ? apps.total.est : 0,
-    profit: n(m.income) - food - writeoff - fixedTotal - (fromSyrve ? other : 0) - appsCost };
+    profit, vat, afterVat: profit - vat };
 }
 
 // ====================== MAIN (overview at "/") ======================
@@ -1158,6 +1165,7 @@ async function renderMain(view, demo, fresh = false) {
     steps.push([S.lang === "ka" ? (P.profit < 0 ? "ზარალი" : "მოგება") : P.profit < 0 ? "Loss" : "Profit", P.profit, "monthly", P.profit < 0 ? "loss" : "plus"]);
     const top = Math.max(1, ...steps.map(x => Math.abs(x[1])));
     profit = `<div class="pl"><h2>${esc(t("profit_month"))}</h2><span class="fig ${P.profit < 0 ? "loss" : ""}">${money(Math.round(P.profit))}</span>
+        <p class="soft">${esc(t("vat_after"))}<br><b>${money(Math.round(P.afterVat))}</b> (${esc(t("vat_word"))} ${money(Math.round(P.vat))})</p>
         <p class="soft">${esc(t("after_debts"))}<br><b>${money(Math.round(after))}</b> (${esc(t("debts_short"))} ${money(D)})</p>
         ${ok(apps) ? "" : `<p class="soft">${esc(t("ap_load_failed"))}</p>`}${P.woFailed ? `<p class="soft">${esc(t("wo_load_failed"))}</p>` : ""}${P.fromSyrve ? "" : `<p class="soft">${esc(t("cost_fallback"))}</p>`}
         <a class="lbtn press" href="${DASH}monthly">${esc(t("tab_monthly"))} ${GO}</a></div>
@@ -1876,6 +1884,8 @@ async function renderMonthly(view, demo) {
       ${card(t("this_month"), money(cur.income), cur.month ? esc(monthLabel(cur.month)) : "", "hero")}
       ${card(t("last_month"), money(prev.income), prev.month ? esc(monthLabel(prev.month)) + (change !== null ? ` · ${change >= 0 ? "+" : "−"}${Math.abs(change)}%` : "") : "")}
       ${card(t("profit_this_month"), money(cur.profit), cur.appsEst || cur.fixedEst ? esc(t("ap_approx")) : "", cur.profit >= 0 ? "good" : "bad")}
+      ${card(t("vat_sales"), money(cur.vat), esc(t("vat_inside")))}
+      ${card(t("vat_after"), money(cur.afterVat), cur.appsEst || cur.fixedEst ? esc(t("ap_approx")) : "", cur.afterVat >= 0 ? "good" : "bad")}
     </div>
     ${sal.error ? `<div class="notice bad">${esc(t("sal_failed"))}</div>` : ""}
     <div id="apStatus">${appsStatus(apps)}</div>
@@ -1885,7 +1895,7 @@ async function renderMonthly(view, demo) {
         <td><button type="button" class="mo-open" aria-expanded="false"><span class="mo-arrow">▸</span> ${esc(monthLabel(m.month))}</button></td><td class="r num"><b>${money(m.income)}</b></td><td class="r num">${money(m.cash)}</td><td class="r num">${money(m.card)}</td>
         <td class="r num">${money(m.food)}</td><td class="r num">${m.woFailed ? `<span class="muted">—</span>` : money(m.writeoff)}</td><td class="r num">${money(m.fixed)}${m.fixedEst ? ` <span class="ap-approx">${esc(t("fx_approx"))}</span>` : ""}</td><td class="r num">${money(m.variable)}</td>
         <td class="r num">${m.hasApps ? money(m.appsCost) + approx(m) : `<span class="muted">—</span>`}</td>
-        <td class="r num"><b style="color:var(${m.profit >= 0 ? "--good" : "--bad"})">${money(m.profit)}</b></td></tr>`).join("")}</tbody>
+        <td class="r num"><b style="color:var(${m.profit >= 0 ? "--good" : "--bad"})">${money(m.profit)}</b><small class="mo-vat">${esc(t("vat_word"))} ${money(m.vat)}</small><small class="mo-vat">${esc(t("vat_after_short"))} <b style="color:var(${m.afterVat >= 0 ? "--good" : "--bad"})">${money(m.afterVat)}</b></small></td></tr>`).join("")}</tbody>
     </table></div></div>
     <div id="moDetail"></div>
     <div class="panel"><div class="panel-head"><h3>${esc(t("income_by_month"))}</h3></div><div class="panel-body">
@@ -1893,6 +1903,7 @@ async function renderMonthly(view, demo) {
     </div></div>
     ${r.costError ? `<p class="notice">${esc(t("cost_fallback"))}</p>` : ""}
     ${rows.some(m => m.woFailed) ? `<p class="notice">${esc(t("wo_load_failed"))}</p>` : ""}
+    <p class="muted small">${esc(t("vat_note"))}</p>
     <p class="muted small">${esc(t("monthly_note"))}</p>`;
   wireChartHover(view);
   const open = (ym, scroll) => {
@@ -1911,8 +1922,8 @@ async function renderMonthly(view, demo) {
   $$(".mo-row", view).forEach(tr => tr.addEventListener("click", () => open(S.moOpen === tr.dataset.month ? "" : tr.dataset.month, true)));
   if (S.moOpen) open(S.moOpen, false);
   $("#moExport", view).addEventListener("click", () => {
-    const out = [[t("month"), t("income"), t("cash"), t("card"), t("food_cost"), t("writeoffs"), t("fixed"), t("variable"), t("apps_cost"), t("profit"), ...APP_SRCS.flatMap(a => [`${t(a)}: ${t("ap_sales")}`, `${t(a)}: ${t("ap_cost")}`])]];
-    rows.forEach(m => out.push([monthLabel(m.month), m.income, m.cash, m.card, m.food, m.woFailed ? "" : m.writeoff, m.fixed, m.variable, m.hasApps ? m.appsCost : "", m.profit, ...APP_SRCS.flatMap(a => (m.A ? [m.A.apps[a].sales, m.A.apps[a].cost] : ["", ""]))]));
+    const out = [[t("month"), t("income"), t("cash"), t("card"), t("food_cost"), t("writeoffs"), t("fixed"), t("variable"), t("apps_cost"), t("profit"), t("vat_sales"), t("vat_after"), ...APP_SRCS.flatMap(a => [`${t(a)}: ${t("ap_sales")}`, `${t(a)}: ${t("ap_cost")}`])]];
+    rows.forEach(m => out.push([monthLabel(m.month), m.income, m.cash, m.card, m.food, m.woFailed ? "" : m.writeoff, m.fixed, m.variable, m.hasApps ? m.appsCost : "", m.profit, +m.vat.toFixed(2), +m.afterVat.toFixed(2), ...APP_SRCS.flatMap(a => (m.A ? [m.A.apps[a].sales, m.A.apps[a].cost] : ["", ""]))]));
     exportXlsx(`monthly-income.xlsx`, t("tab_monthly"), out);
   });
   if (apps.todo?.length && !S.appsTried) readAppDocs(() => { const b = $("#apStatus"); if (b) b.innerHTML = appsStatus(S.apps); })

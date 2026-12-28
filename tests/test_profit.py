@@ -95,3 +95,9 @@ def test_equals_the_page(seed):
         got = [ours(c) for c in cases]
         assert any(g["fixed"]["est"] for g in got) and any(g["profit"]["woFailed"] for g in got) and any(not g["profit"]["fromSyrve"] for g in got)
         assert any(g["apps"] is None for g in got) and any(g["apps"] and g["apps"]["total"]["outside"] for g in got) and any(g["apps"] and g["apps"]["total"]["est"] for g in got)
+
+
+def test_vat_is_inside_the_price():
+    """A dish of 30 ₾: the guest pays 30, of it 4.58 is VAT. It stands beside the profit and doesn't change it."""
+    p = profit.month_profit({"month": "2026-11", "income": 30, "cost": 10, "writeoffs": {}}, 5, {})
+    assert p["profit"] == 15 and round(p["vat"], 2) == 4.58 and round(p["afterVat"], 2) == 10.42

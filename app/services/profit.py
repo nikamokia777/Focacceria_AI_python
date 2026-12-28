@@ -6,6 +6,9 @@ tests/test_profit.py runs the page's own JavaScript and this file on the same da
 
     profit = income − food cost − write-offs − fixed costs − variable costs − what the delivery apps keep
 
+VAT is not taken off either; it stands beside the profit. Prices hold it already: VAT on sales = income − income ÷ 1.18. What was paid as VAT on
+purchases is not known here, so this is not the VAT to pay.
+
 Money owed to suppliers is NOT in the profit: the food is already counted when it is sold. It is given separately.
 """
 
@@ -22,6 +25,7 @@ from app.services.salaries import build_salaries
 from app.services.syrve_reports import cached, syrve_monthly
 
 APPS_VERSION = 1  # AppInvoices.VERSION: which reader made the kept invoices
+VAT = 1.18  # as in services/menu.py and on the page
 WO_KINDS = ("spoiled", "expired", "marketing")
 _EPS = 2.220446049250313e-16
 
@@ -268,10 +272,12 @@ def month_profit(m: dict, fixed_total: float, variable: dict, apps: dict | None 
     food = finite(m["cost"]) if from_syrve else goods
     apps_cost = apps["total"]["cost"] if apps else 0
     writeoff = _sum(finite(m["writeoffs"].get(k)) for k in WO_KINDS) if from_syrve and m.get("writeoffs") else 0
+    income = finite(m["income"])
+    profit, vat = income - food - writeoff - fixed_total - (other if from_syrve else 0) - apps_cost, income - income / VAT
     return {"food": food, "writeoff": writeoff, "woFailed": from_syrve and not m.get("writeoffs"), "fromSyrve": from_syrve, "fixed": fixed_total,
             "variable": other if from_syrve else 0, "hasApps": bool(apps) and (apps["total"]["sales"] > 0 or apps_cost > 0), "appsCost": apps_cost,
             "appsEst": apps["total"]["est"] if apps else 0,
-            "profit": finite(m["income"]) - food - writeoff - fixed_total - (other if from_syrve else 0) - apps_cost}
+            "profit": profit, "vat": vat, "afterVat": profit - vat}
 
 
 async def load_months(env: Env) -> dict:

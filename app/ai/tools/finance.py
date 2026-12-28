@@ -33,7 +33,8 @@ APP_LINES = {"takeaway": "takeaway fee", "delivery": "delivery fee", "commission
 PARTS = (("food_cost", "თვითღირებულება", "Food cost"), ("write_offs", "ჩამოწერები", "Write-offs"), ("fixed_costs", "ფიქსირებული ხარჯები", "Fixed costs"),
          ("variable_costs", "ცვალებადი ხარჯები", "Variable costs"), ("delivery_apps", "აპების საკომისიო", "Delivery apps' costs"))
 HOW = ("profit = income − food cost − write-offs − fixed costs − variable costs − what Wolt, Glovo and Bolt keep. Food cost is Syrve's cost price of what was sold. "
-       "Money owed to suppliers is separate and is not part of the profit.")
+       "Money owed to suppliers is separate and is not part of the profit. The profit is before VAT, as in the Monthly tab. vat_on_sales = income − income ÷ 1.18 (prices hold the VAT); "
+       "profit_after_vat = profit − vat_on_sales. The VAT paid on purchases is not in the app: vat_on_sales is not the VAT to pay, and the real result may be better than profit_after_vat.")
 
 
 def line_name(c: dict) -> str:
@@ -48,7 +49,7 @@ class MonthArgs(Args):
 
 def _parts(m: dict) -> dict:
     return {"income": gel(m["income"]), "food_cost": gel(m["food"]), "write_offs": gel(m["writeoff"]), "fixed_costs": gel(m["fixed"]), "variable_costs": gel(m["variable"]),
-            "delivery_apps": gel(m["appsCost"]), "profit": gel(m["profit"])}
+            "delivery_apps": gel(m["appsCost"]), "profit": gel(m["profit"]), "vat_on_sales": gel(m["vat"]), "profit_after_vat": gel(m["afterVat"])}
 
 
 def _warnings(d: dict, m: dict, day: str) -> list[str]:
@@ -84,7 +85,7 @@ async def month_profit(env: Env, a: MonthArgs, user) -> Result:
     inc = p["income"]
     lowers = sorted(({"name": ka, "name_en": en, "key": k, "amount": p[k], "percent_of_income": percent(p[k], inc)} for k, ka, en in PARTS), key=lambda x: -x["amount"])
     app = m["apps"]
-    data = {"month": ym, "finished": ym != d["now"], "income": inc, "profit": p["profit"], "profit_percent_of_income": percent(p["profit"], inc), "what_lowers_it": lowers,
+    data = {"month": ym, "finished": ym != d["now"], "income": inc, "profit": p["profit"], "profit_percent_of_income": percent(p["profit"], inc), "vat_on_sales": p["vat_on_sales"], "profit_after_vat": p["profit_after_vat"], "what_lowers_it": lowers,
             "fixed_cost_lines": sorted(({"name": line_name(x["category"]), "amount": gel(x["amount"]), "estimate": x["est"]} for x in m["fixedLines"] if x["amount"]), key=lambda x: -x["amount"])[:15],
             "write_off_kinds": {WRITEOFFS[k]: gel(v) for k, v in (m.get("writeoffs") or {}).items() if v and k in WRITEOFFS},
             "delivery_app_costs": {s: {"sales": gel(x["sales"]), "cost": gel(x["cost"]), "percent_of_sales": percent(x["cost"], x["sales"])} for s, x in app["apps"].items() if x["sales"] or x["cost"]} if app else {},
@@ -102,12 +103,13 @@ async def month_profit(env: Env, a: MonthArgs, user) -> Result:
         b = _parts(before)
         change = [{"name": "შემოსავალი", "name_en": "Income", "before": b["income"], "now": inc, "effect_on_profit": gel(inc - b["income"])}]
         change += [{"name": ka, "name_en": en, "before": b[k], "now": p[k], "effect_on_profit": gel(b[k] - p[k])} for k, ka, en in PARTS]
-        data["compared_with"] = {"month": other, "income": b["income"], "profit": b["profit"], "profit_change": gel(p["profit"] - b["profit"]),
+        data["compared_with"] = {"month": other, "income": b["income"], "profit": b["profit"], "profit_after_vat": b["profit_after_vat"], "profit_change": gel(p["profit"] - b["profit"]),
                                  "causes": sorted((x for x in change if x["effect_on_profit"]), key=lambda x: -abs(x["effect_on_profit"]))}
         if d["now"] in (ym, other):
             warn.append("An unfinished month is compared with a full one: the difference is not a real change yet.")
         warn += [w for w in _warnings(d, before, day) if w not in warn]
-    facts = [("შემოსავალი", "Income", money(inc)), *((x["name"], x["name_en"], money(-x["amount"])) for x in lowers if x["amount"]), ("მოგება", "Profit", money(p["profit"]))]
+    facts = [("შემოსავალი", "Income", money(inc)), *((x["name"], x["name_en"], money(-x["amount"])) for x in lowers if x["amount"]), ("მოგება", "Profit", money(p["profit"])), ("დღგ გაყიდვებზე", "VAT on sales", money(p["vat_on_sales"])),
+             ("მოგება დღგ-ს შემდეგ", "Profit after VAT", money(p["profit_after_vat"]))]
     return Result(data, (ym + "-01", _month_end(ym, day)), local_time(env, d["readAt"]), warn, facts)
 
 
@@ -386,6 +388,7 @@ async def month_forecast(env: Env, a: NoArgs, user) -> Result:
     p = _parts(m)
     data = {"estimate": True, "month": d["now"], "income_so_far": p["income"], "profit_so_far": p["profit"], "days_left_with_today": len(ahead), "expected_income_of_the_month": gel(income),
             "expected_profit_of_the_month": gel(income * (1 - share) - m["fixed"] - m["variable"]) if share is not None else None,
+            "expected_profit_after_vat_on_sales": gel(income * (1 - share) - m["fixed"] - m["variable"] - (income - income / profit.VAT)) if share is not None else None,
             "average_income_by_weekday": {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][k]: gel(v) for k, v in sorted(avg.items())}, "weeks_used": min(WEEKS, max(len(v) for v in per.values())),
             "method": f"Days left take the average income of the same weekday in the last {WEEKS} weeks. Food cost, write-offs and the apps' costs are taken at this month's share of income so far"
                       f"{f' ({percent(share, 1)} %)' if share is not None else ''}; fixed costs whole; variable costs as typed so far."}
@@ -402,9 +405,9 @@ async def _today_income(env: Env, day: str) -> float:
 
 
 TOOLS = [
-    Tool("month_profit", "One month's profit and everything that lowers it (food cost, write-offs, fixed and variable costs, delivery apps), with details and the causes of the change against another month.",
+    Tool("month_profit", "One month's profit and everything that lowers it (food cost, write-offs, fixed and variable costs, delivery apps), the VAT inside its sales and the profit after it, with details and the causes of the change against another month.",
          MonthArgs, month_profit, "dashboard.monthly", ("ვნახულობ თვის მოგებას…", "Reading the month's profit…"), depends=TYPED + BANK),
-    Tool("profit_by_month", "Income, each cost and profit for each of the last 12 months: trends, best and worst month.", NoArgs, profit_by_month, "dashboard.monthly",
+    Tool("profit_by_month", "Income, each cost, profit, VAT on sales and profit after it for each of the last 12 months: trends, best and worst month.", NoArgs, profit_by_month, "dashboard.monthly",
          ("ვადარებ თვეებს…", "Comparing the months…"), depends=TYPED + BANK),
     Tool("supplier_debts", "How much we owe suppliers: all of them, or one with its unpaid waybills.", DebtArgs, supplier_debts, "dashboard.debts",
          ("ვამოწმებ ვალებს…", "Checking debts…"), depends=(*BANK, "dash:data:staff", "dash:rsge:waybills")),

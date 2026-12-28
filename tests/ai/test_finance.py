@@ -166,6 +166,7 @@ async def test_the_profit_is_the_dashboards(shop):
         if m["month"] == common["now"]:
             out, _ = await look(shop, "month_profit")
             assert out["data"]["profit"] == round(js["profit"]["profit"], 2)
+            assert out["data"]["vat_on_sales"] == round(out["data"]["income"] * 18 / 118, 2) and out["data"]["profit_after_vat"] == round(js["profit"]["afterVat"], 2)
             assert out["data"]["profit"] == round(out["data"]["income"] - sum(x["amount"] for x in out["data"]["what_lowers_it"]), 2)
             assert "unfinished" in out["warnings"][0]
 
