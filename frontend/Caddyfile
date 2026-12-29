@@ -7,8 +7,8 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options SAMEORIGIN
 		# task 0.12: the browser loads scripts, fonts and data only from this site. Styles may be inline (the pages use style=""),
-		# pdf.js runs its worker from a blob, and the chat panel records the microphone (allowed below, for this site only).
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		# the theme's icon font is built into theme.css (data:), pdf.js runs its worker from a blob, and the chat panel records the microphone (allowed below, for this site only).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 		Permissions-Policy "microphone=(self), camera=(self), geolocation=()"
 		-Server
 	}
