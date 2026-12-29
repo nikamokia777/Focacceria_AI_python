@@ -613,6 +613,8 @@ async def import_take(env: Env, body: dict, syrve_at, ctx: dict) -> dict:
 
     if not first:
         inp = await _inputs(env, ctx, add_days(B, -1))
+        if inp["error"]:  # without Syrve's sales MyStorage is too high, and the stocktake would keep that number (task 0.7)
+            raise MyError("syrve_missing")
 
         def my_at(pid):  # noqa: F811
             return item_at(pid, state, inp["per"].get(pid) or [], inp["out"]["by"].get(pid), B, inp["x"].get(pid))["my"]

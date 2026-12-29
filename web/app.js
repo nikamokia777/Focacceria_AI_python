@@ -280,6 +280,8 @@ const T = {
         startTitle: "MyStorage-ის დასაწყებად:",
         startSteps: ["„Excel“ — ჩამოტვირთეთ ფაილი (ყველა პროდუქტი, Syrve-ს რაოდენობით).", "დათვლისას შეავსეთ სვეტი „ფაქტიური“ (ცარიელი = არ დათვლილა).", "„⬆ ინვენტარიზაციის ატვირთვა“ — აირჩიეთ ფაილი (ჩვენი ⬇ Excel ან Syrve-ის ინვენტარიზაციის ფორმა), დათვლის თარიღი და „გახსნამდე“ / „დახურვის შემდეგ“."],
         syrveError: "Syrve-დან გაყიდვები / ჩამოწერები ვერ წავიკითხე: ",
+        incomplete: "მარაგი არასრულია: გაყიდვები ჯერ არ არის გამოკლებული, ამიტომ შესწორება და ინვენტარიზაციის ატვირთვა დროებით შეჩერებულია.",
+        incompleteTag: "არასრული",
         export: "Excel",
         import: "ინვენტარიზაციის ატვირთვა",
         history: "ისტორია",
@@ -476,6 +478,7 @@ const T = {
           not_latest: "მხოლოდ ბოლო ინვენტარიზაცია იშლება.",
           no_start: "ჯერ ატვირთეთ პირველი ინვენტარიზაცია (MyStorage → ⬆).",
           bad_number: "რიცხვი არასწორია.",
+          syrve_missing: "ვერ შეინახა: Syrve-ს გაყიდვები ვერ ჩაიტვირთა, ამიტომ MyStorage-ის რიცხვი შეიძლება არასწორი იყოს. სცადეთ, როცა Syrve კვლავ უპასუხებს.",
           not_found: "ვერ მოიძებნა.",
           bad_file: "ფაილი ვერ შევინახე."
         }
@@ -872,6 +875,8 @@ const T = {
         startTitle: "To start MyStorage:",
         startSteps: ["„Excel“ — download the sheet (every product, with Syrve's amount).", "When counting, fill in the „ფაქტიური“ (counted) column (empty = not counted).", "„⬆ Upload stocktake“ — pick the file (our ⬇ Excel or Syrve's stocktake form), the count date and „before opening“ / „after closing“."],
         syrveError: "Could not read Syrve sales / write-offs: ",
+        incomplete: "Stock is incomplete: sales are not subtracted yet, so corrections and stocktake uploads are paused.",
+        incompleteTag: "incomplete",
         export: "Excel",
         import: "Upload stocktake",
         history: "History",
@@ -1068,6 +1073,7 @@ const T = {
           not_latest: "Only the newest stocktake can be deleted.",
           no_start: "Upload the first stocktake first (MyStorage → ⬆).",
           bad_number: "Not a number.",
+          syrve_missing: "Not saved: Syrve's sales didn't load, so the MyStorage number may be wrong. Try again when Syrve answers.",
           not_found: "Not found.",
           bad_file: "The file could not be saved."
         }
@@ -4220,7 +4226,7 @@ function MyTab({
     key: i
   }, x)))), data.my?.error && React.createElement("div", {
     className: "card notice error-text small"
-  }, s.syrveError, data.my.error), data.my?.unlinkedTg > 0 && React.createElement("div", {
+  }, s.syrveError, data.my.error, ". ", s.incomplete), data.my?.unlinkedTg > 0 && React.createElement("div", {
     className: "card notice warn-text"
   }, s.unlinkedTg(data.my.unlinkedTg)), err && React.createElement("div", {
     className: "card notice error-text"
@@ -4579,7 +4585,7 @@ function StorageTab({
     className: "card notice muted small"
   }, t.stock.invError, data.inventoryError), compare && data.my?.error && React.createElement("div", {
     className: "card notice error-text small"
-  }, t.stock.my.syrveError, data.my.error), React.createElement("div", {
+  }, t.stock.my.syrveError, data.my.error, ". ", t.stock.my.incomplete), React.createElement("div", {
     className: "card table-card"
   }, React.createElement("div", {
     className: "toolbar inner"
@@ -4687,7 +4693,10 @@ function StorageTab({
       })
     }), React.createElement("span", {
       className: "unit-label"
-    }, it.unit)) : React.createElement("span", {
+    }, it.unit), data.my?.error && it.my !== null && React.createElement("span", {
+      className: "warn-text small",
+      title: t.stock.my.incomplete
+    }, " ", t.stock.my.incompleteTag)) : React.createElement("span", {
       className: "muted"
     }, "—")), compare && React.createElement("td", {
       className: "r mono nowrap"

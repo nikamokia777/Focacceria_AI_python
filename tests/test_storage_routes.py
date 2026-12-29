@@ -12,6 +12,7 @@ async def seed_syrve(env):
                                        "products": [["a1", "ფქვილი", "კგ", "მშრალი"], ["a2", "პომიდორი", "კგ", ""]],
                                        "bal": {"a1": {"st1": 3, "st2": 1}}, "stores": [{"id": "st1", "name": "მთავარი"}],
                                        "inventories": [], "inventoryError": ""})
+    await env.kv.put("dash:cache:semi-base1", {"products": {}, "charts": {}, "_at": ms()})  # Syrve's recipe list, so MyStorage is complete
     return today
 
 

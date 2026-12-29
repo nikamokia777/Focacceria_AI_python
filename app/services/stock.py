@@ -272,11 +272,14 @@ async def update_stock(env: Env, body: dict) -> None:
         v = to_num(js_str(body["my"]).replace(",", ".", 1))
         if v is None or v in (float("inf"), float("-inf")):
             raise StockError("bad_number")
-        it = next((x for x in (await build_stock(env))["items"] if x["id"] == pid), None)
+        data = await build_stock(env)
+        it = next((x for x in data["items"] if x["id"] == pid), None)
         if not it:
             raise StockError("not_found")
         if it["myRaw"] is None:
             raise StockError("no_start")
+        if my_incomplete(data):
+            raise StockError("syrve_missing")
         delta = r3(v - it["myRaw"])
         if delta:
             await mystorage.add_edit(env, pid, delta, it["my"], v)
@@ -306,8 +309,16 @@ def syrve_at(env: Env):
     return at
 
 
+def my_incomplete(data: dict) -> bool:
+    """Syrve's sales or write-offs didn't come: MyStorage shows too much, so nothing may be corrected from it (task 0.7)."""
+    return bool((data.get("my") or {}).get("error"))
+
+
 async def current_my(env: Env, pid: str):
-    it = next((x for x in (await build_stock(env))["items"] if x["id"] == pid), None)
+    data = await build_stock(env)
+    if my_incomplete(data):
+        raise mystorage.MyError("syrve_missing")
+    it = next((x for x in data["items"] if x["id"] == pid), None)
     return it["my"] if it else None
 
 
