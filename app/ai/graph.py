@@ -6,6 +6,9 @@
                  ├► help (writes from the how-to texts) ──────► save
                  └► specialist (one, or up to three at once) ──► save
 
+With an attached photo, PDF or Excel file (uploads.py) the question goes past the saved answers and the site's places straight to the router,
+and the specialist gets what was read from it. Such an answer is never saved for the next one.
+
 A question for a specialist that isn't built yet (agents.yaml) gets an honest "not yet" and a button to the right tab.
 Every step tells the panel what it does through the stream writer. The state is kept between questions of one chat (checkpointer),
 but only `history` is used again.
@@ -102,6 +105,9 @@ class State(TypedDict, total=False):
     user_id: int
     tab: str
     today: str
+    attached: str  # what was read from an attached file, with Python's checks: for the specialist
+    attached_about: str  # the same in one line: for the router
+    attached_agent: str  # who answers when the router chose nobody
     # kept from question to question
     history: list[dict]
     last: dict  # the question before this one and where its answer is saved: asked again at once, it needs no model
@@ -118,7 +124,7 @@ class State(TypedDict, total=False):
 
 def fresh(**question) -> State:
     """A new question: everything on the way is emptied, the history stays."""
-    return State(**question, standalone="", candidates=[], passages=[], route=None, answer=None, keep=False, fresh_while={}, cached=False)
+    return State(**{"attached": "", "attached_about": "", "attached_agent": "", **question}, standalone="", candidates=[], passages=[], route=None, answer=None, keep=False, fresh_while={}, cached=False)
 
 
 def tell(event: str, **data) -> None:
@@ -214,6 +220,8 @@ def build(env: Env, models: Models, checkpointer=None):
         return cache.digest(nav.normal(state["question"]), nav.asks_fact(state["question"]), state["lang"], state["role"], state["today"], cache.version())
 
     async def recall(state: State) -> dict:
+        if state.get("attached"):
+            return {}  # the same words about another photo are another question
         history = state.get("history") or []
         if state.get("last", {}).get("same") == same(state) and (saved := await cache.get(env, state["last"]["key"])):
             return {"answer": saved, "cached": True}
@@ -225,9 +233,13 @@ def build(env: Env, models: Models, checkpointer=None):
 
     async def find(state: State) -> dict:
         q, role, lang = state["question"], state["role"], state["lang"]
+        if state.get("attached"):
+            return {"candidates": [], "passages": []}  # the question is about the file, not about a place on the site
         p = nav.direct(q, role)
         if p and nav.asks_fact(q) and can_tell(role, p.id):
             p = None  # „ვალები?" wants the amount
+        if p and nav.asks_file(q):
+            p = None  # the assistant makes the file
         at_once = {"answer": {**show([p], lang, now=True), "complete": True}, "standalone": q, "keep": True} if p else {}
         if p and not nav.asks_how(q):
             return at_once
@@ -249,7 +261,8 @@ def build(env: Env, models: Models, checkpointer=None):
         lang = state["lang"]
         listed = "\n".join(f"- {p.id}: {p.title.ka} / {p.title.en}. {p.description.en}" for p in map(nav.places().get, state["candidates"]))
         talk = "\n".join(f"{m['role']}: {m['text']}" for m in state.get("history") or []) or "none"
-        ask = (f"Today: {state['today']}\nRole: {state['role']}\nOpen tab: {state['tab'] or 'none'}\nInterface language: {lang}\n\n"
+        attached = f"Attached by the person: {state['attached_about']}\n" if state.get("attached") else ""
+        ask = (f"Today: {state['today']}\nRole: {state['role']}\nOpen tab: {state['tab'] or 'none'}\nInterface language: {lang}\n{attached}\n"
                f"Candidate places:\n{listed or 'none'}\n\nRecent messages:\n{talk}\n\nQuestion:\n{state['question']}")
         try:
             reply = await models.ask("fast", "router", [_prompt("router.md"), HumanMessage(ask)], user_id=state["user_id"], schema=Route)
@@ -264,8 +277,14 @@ def build(env: Env, models: Models, checkpointer=None):
             able = [a for a in r.agents if may_ask(state["role"], a) and STANDS_IN.get(a, a) in specialist.built()] or [a for a in [can_tell(state["role"], r.nav_id)] if a]
             if able:  # „აპების ხარჯი რა არის?" wants the amount, not the steps or the page
                 r.agents, r.intent, r.navigate_now = able, "data", False
+        if attached:  # a specialist answers about the file, never a page
+            if r.intent in ("navigate", "how_to", "small_talk"):
+                r.intent = "data"
+            if not specialists_for(r, state["role"]):
+                r.agents = [state["attached_agent"]]
+            r.navigate_now, r.clarify = False, None
         standalone = r.standalone_question.strip()[:2000] or state["question"]
-        if state.get("history") and (saved := await cache.get(env, key(state, standalone))):
+        if not attached and state.get("history") and (saved := await cache.get(env, key(state, standalone))):
             return {"answer": saved, "standalone": standalone, "cached": True, "keep": True}
         out = {"route": r.model_dump(), "standalone": standalone}
         if r.intent == "how_to" and not r.agents and state["passages"]:
@@ -311,7 +330,8 @@ def build(env: Env, models: Models, checkpointer=None):
         agents, user = specialists_for(r, state["role"]), specialist.Person(state["user_id"], state["role"])
         depends = sorted({k for a in agents for k in specialist.depends(a)})
         stamp = await env.kv.stamp(depends)  # before anything is read
-        got = await asyncio.gather(*(specialist.run(env, models, a, question=part_of(r, a.name, state["standalone"]), lang=lang, talk=state.get("history") or [], user=user, others=tuple(b.name for b in agents if b is not a))
+        more = f"\n\n{state['attached']}" if state.get("attached") else ""
+        got = await asyncio.gather(*(specialist.run(env, models, a, question=part_of(r, a.name, state["standalone"]) + more, lang=lang, talk=state.get("history") or [], user=user, others=tuple(b.name for b in agents if b is not a))
                                      for a in agents), return_exceptions=True)
         found = [(a, x) for a, x in zip(agents, got, strict=True) if isinstance(x, specialist.Finding) and not x.refused]
         failed = [a for a, x in zip(agents, got, strict=True) if a not in [b for b, _ in found]]
@@ -321,7 +341,7 @@ def build(env: Env, models: Models, checkpointer=None):
         try:
             if not found:
                 raise next((x for x in got if isinstance(x, BaseException)), None) or Refusal
-            f = found[0][1] if len(found) == 1 else await specialist.together(env, models, found, question=state["standalone"], lang=lang, user=user)
+            f = found[0][1] if len(found) == 1 else await specialist.together(env, models, found, question=state["standalone"] + more, lang=lang, user=user)
             if len(agents) == 1:  # another specialist may have finished it
                 depends, stamp = f.depends, f.stamp
         except Refusal:
@@ -334,6 +354,8 @@ def build(env: Env, models: Models, checkpointer=None):
         mine = [a for a in f.actions if may_decide(state["role"], TYPES[a["type"]].role)]  # a card only the CEO decides waits in the CEO's panel
         for a in mine:
             tell("action", **a)
+        for x in f.files:
+            tell("file", **x)
         text, sources = used_only(f.text, f.sources) if "[" in f.text else (f.text, [x for x in f.sources if "url" not in x])  # a law that nothing points to is not a source
         place = nav.allowed(r.nav_id if r.nav_id in state["candidates"] else None, state["role"]) or nav.allowed(next((x["nav_id"] for x in sources if "nav_id" in x), None), state["role"])
         if sources and all("url" in x for x in sources):
@@ -342,9 +364,9 @@ def build(env: Env, models: Models, checkpointer=None):
         names = ", ".join(specialist.NAMES[a.name][lang == "en"] for a in failed)
         text = "\n\n".join(filter(None, [text, SAY[lang]["part"].format(names) if failed else "", SAY[lang]["ceo_part"] if closed else "", f.closing]))
         tell("replace", text=text)
-        return {"answer": {"text": text, "shown": True, "places": [place.id] if place else [], "now": False, "sources": sources, "actions": [a["id"] for a in mine],
+        return {"answer": {"text": text, "shown": True, "places": [place.id] if place else [], "now": False, "sources": sources, "actions": [a["id"] for a in mine], "files": f.files,
                            "complete": nav.normal(state["standalone"]) == nav.normal(state["question"])},
-                "keep": f.keep and not failed, "fresh_while": {"depends": depends, "stamp": stamp, "seconds": f.seconds}}
+                "keep": f.keep and not failed and not state.get("attached"), "fresh_while": {"depends": depends, "stamp": stamp, "seconds": f.seconds}}
 
     async def save(state: State) -> dict:
         a = dict(state["answer"])
@@ -363,7 +385,8 @@ def build(env: Env, models: Models, checkpointer=None):
             last = {"same": same(state), "key": k}
             if state["standalone"] and not a["complete"]:
                 await cache.put(env, key(state, state["standalone"]), {**a, "complete": True}, **state["fresh_while"])
-        talk = [{"role": "user", "text": state["question"][:600]}, {"role": "assistant", "text": a["text"][:600]}]
+        said = state["question"][:600] + (f" [attached: {state['attached_about'][:200]}]" if state.get("attached") else "")
+        talk = [{"role": "user", "text": said}, {"role": "assistant", "text": a["text"][:600]}]
         return {"answer": a, "last": last, "history": [*history, *talk][-KEEP:]}
 
     def after_route(state: State) -> str:

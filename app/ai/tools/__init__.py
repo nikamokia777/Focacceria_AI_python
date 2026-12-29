@@ -5,7 +5,8 @@ Every result has the same form:
   {"ok": true, "data": {…}, "source": {label_ka, label_en, nav_id}, "as_of": "…", "period": {from, to, days}, "warnings": [...]}
   {"ok": false, "reason": "…"}      a source that doesn't answer is never shown as zero
 
-No tool sends, syncs or changes anything. The ones that prepare a decision (app/ai/tools/actions.py) only make a card for a person.
+No tool sends, syncs or changes anything. The ones that prepare a decision (app/ai/tools/actions.py) only make a card for a person,
+and the ones that make a file (app/ai/tools/exports.py) only keep its content for the person who asked.
 What each tool sends to Google and Anthropic is listed in docs/ai-data-sent.md: change both together.
 """
 
@@ -48,6 +49,7 @@ class Result:
     warnings: list[str] = field(default_factory=list)
     facts: list[tuple[str, str, str]] = field(default_factory=list)  # (Georgian name, English name, value): shown when no model text can be trusted
     action: dict | None = None  # a card for a person
+    file: dict | None = None  # a file for the person to download
     nav_id: str = ""  # another place than the tool's own
     numbers: set[str] = field(default_factory=set)  # waybill numbers in the data: as long as a phone's, but no secret
     passages: list[dict] = field(default_factory=list)  # the sources of data["passages"], one for each, in the same order
@@ -178,9 +180,9 @@ async def call(env: Env, tool: Tool, raw: dict, user) -> tuple[dict, Result | No
 
 
 def by_name() -> dict[str, Tool]:
-    from app.ai.tools import actions, analysis, delivery, documents, finance, legal, marketing, menu, purchasing, rules, sales, staff, stock
+    from app.ai.tools import actions, analysis, delivery, documents, exports, finance, legal, marketing, menu, purchasing, rules, sales, staff, stock
 
-    return {t.name: t for m in (analysis, finance, menu, documents, rules, purchasing, stock, delivery, sales, staff, legal, marketing, actions) for t in m.TOOLS}
+    return {t.name: t for m in (analysis, finance, menu, documents, rules, purchasing, stock, delivery, sales, staff, legal, marketing, exports, actions) for t in m.TOOLS}
 
 
 def _period(p: tuple[str, str] | None) -> dict | None:

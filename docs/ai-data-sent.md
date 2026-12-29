@@ -22,10 +22,23 @@ Only when somebody asks the assistant something. Nothing is sent by itself, and 
 | Marketing: choosing what to look up | Anthropic | the question (also a review pasted into it, with the guest's name if it stands there), the last messages of this chat, the names of the tools |
 | Marketing: the answer | Google | the same, and the results of the tools below |
 | A question for several | Anthropic | the finished answers, to join them into one |
+| A voice message → text | Google | the recording (up to 2 minutes), up to 100 names of suppliers, products and dishes, so they are written correctly. Google is told not to store it (`store: false`). We don't keep the sound either |
+| An attached photo or PDF → what it shows | Anthropic | the photo (made smaller, without its EXIF data: no place and no phone model) or the PDF (up to 10 pages), "Focacceria" and up to 100 names of suppliers, products and dishes. Anthropic doesn't train on it; by its API terms it keeps it for a limited time (now up to 30 days). We don't keep the file, only what was read |
+| An attached Excel or CSV file | nobody | read on our own server. Only what was read goes on, like a photo's reading, without the columns of contacts, phones, accounts, addresses and comments |
+| The answer about an attached file | the specialist's company above | what was read, corrected by the person, and our own checks: our product, its agreed price, the differences, whether the lines add up. Never the file |
 
 Every specialist is also told the role of the person (CEO or manager), not the name.
 
 When one company doesn't answer, the other gets the same things instead.
+
+## Files for download (every specialist)
+
+| Tool | What its result holds |
+|---|---|
+| `make_file` (only for the CEO), `make_file_goods` | the file's title, number of rows, the totals and the first 5 rows. The whole list goes from our database straight into the file; no model sees it |
+| `write_document` | only the title. The text itself is written by the model, from the results of the other tools |
+
+The file is made on our own server, not at Google or Anthropic. Only the person who asked can download it. It is deleted with its chat, after 90 days at the latest.
 
 ## The Finance tools (only for the CEO)
 
@@ -115,7 +128,8 @@ The morning message (09:00, to the CEO's Telegram) is written by plain rules on 
 
 ## Never sent
 
-Passwords and keys, account numbers (IBAN), card numbers, personal and tax numbers, phone numbers, notes of shifts, whole files.
+Passwords and keys, account numbers (IBAN), card numbers, personal and tax numbers, phone numbers, notes of shifts, whole Excel files.
+An attached photo or PDF goes to Anthropic whole, so a person's number on it is seen there: the guide (assistant-guide-ka.md) asks to cover such numbers before taking the photo. What was read is cleaned like every other text.
 IBANs, personal numbers and phones are also cut out of every text before it is sent (`safe` in `app/ai/tools/__init__.py`).
 
 Our own server log has only IDs, times and costs: no questions, answers or results. Chats are deleted after 90 days.

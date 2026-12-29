@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import delete, select
 from sqlalchemy.engine import make_url
 
-from app.ai import actions, cache
+from app.ai import actions, cache, files, uploads
 from app.ai.db import Message, Thread, now
 from app.ai.graph import build
 from app.ai.llm import Models, make_chat
@@ -37,6 +37,8 @@ class Assistant:
     async def forget(self, ids: list[str]) -> None:
         """Deletes chats: the messages and the graph's memory of them."""
         async with self.env.db.sessions() as s, s.begin():
+            await files.forget(s, ids)
+            await uploads.forget(s, ids)
             await s.execute(delete(Message).where(Message.thread_id.in_(ids)))
             await s.execute(delete(Thread).where(Thread.id.in_(ids)))
         for i in ids:
@@ -48,6 +50,8 @@ class Assistant:
         await self.forget(old)
         await cache.clean(self.env)
         await actions.expire(self.env)
+        await files.tidy(self.env)
+        await uploads.tidy(self.env)
 
     async def _daily(self) -> None:
         from app.ai.rag.ingest import ingest_all

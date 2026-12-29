@@ -18,7 +18,7 @@ from app.services import auth, mystorage, stock, store
 from tests.ai.conftest import ask, route
 
 CEO, MANAGER = Person(1, "ceo"), Person(2, "manager")
-OPEN = {"analyze_goods", "agreed_prices", "wrong_prices", "price_changes", "waybill_goods", "current_order", "bazaar_purchases", "order_suggestion", "waybills_month", "stock_levels", "stock_item", "stocktake_differences",
+OPEN = {"analyze_goods", "make_file_goods", "write_document", "agreed_prices", "wrong_prices", "price_changes", "waybill_goods", "current_order", "bazaar_purchases", "order_suggestion", "waybills_month", "stock_levels", "stock_item", "stocktake_differences",
         "goods_used", "semi_finished", "kitchen_plan", "menu_margins", "dish_cost", "propose_order_lines", "propose_base_price", "propose_stock_minimum", "propose_check_task",
         "app_costs", "app_invoices", "app_invoice", "sales_between", "compare_sales", "busy_hours", "dishes_sold", "write_offs", "cancellations", "shifts", "attendance", "tasks", "propose_task", "propose_shift", "ratings", "offer_cost", "campaign_budget"}
 READ = [("agreed_prices", {}), ("wrong_prices", {}), ("price_changes", {}), ("waybill_goods", {"waybill": "0900000011"}), ("current_order", {}), ("bazaar_purchases", {}), ("order_suggestion", {}), ("waybills_month", {}),

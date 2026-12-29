@@ -131,7 +131,7 @@ async def test_nothing_of_the_question_the_results_or_the_answer_is_in_the_log(p
 
 
 # ── the tools ────────────────────────────────────────────────────────────────
-ARGS = {"contract_text": {"contract": "იჯარის ხელშეკრულება"}, "analyze": {"what": "ცდა", "sql": "SELECT SUM(profit) AS x FROM months"}, "money_spent": {"from_day": "2026-01-01", "to_day": "2026-12-31"}, "dish_cost": {"dish": "ესპრესო"}, "propose_debt_match": {"ref": "p00000000", "decision": "other_expense"},
+ARGS = {"contract_text": {"contract": "იჯარის ხელშეკრულება"}, "analyze": {"what": "ცდა", "sql": "SELECT SUM(profit) AS x FROM months"}, "make_file": {"what": "ცდა", "title": "ცდა", "kind": "excel", "sql": "SELECT month, profit FROM months"}, "money_spent": {"from_day": "2026-01-01", "to_day": "2026-12-31"}, "dish_cost": {"dish": "ესპრესო"}, "propose_debt_match": {"ref": "p00000000", "decision": "other_expense"},
         "propose_expense_mark": {"ref": "p00000000", "date": "2026-12-01", "counts": False}}
 
 

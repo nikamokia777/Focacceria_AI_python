@@ -7,46 +7,46 @@ finance:
   model: smart
   first: fast
   effort: low
-  tools: [analyze, month_profit, profit_by_month, sales_between, supplier_debts, payments_to_check, money_spent, left_to_pay, salaries_paid, month_forecast, menu_margins, dish_cost, app_costs, propose_debt_match, propose_expense_mark]
+  tools: [analyze, month_profit, profit_by_month, sales_between, supplier_debts, payments_to_check, money_spent, left_to_pay, salaries_paid, month_forecast, menu_margins, dish_cost, app_costs, propose_debt_match, propose_expense_mark, make_file, write_document]
 accountant:
   model: smart
   first: fast
   effort: low
   company: true
   closing: accountant
-  tools: [search_rules, analyze, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, salaries_paid, propose_send_documents, propose_company_category]
+  tools: [search_rules, analyze, waybills_month, documents_list, month_profit, profit_by_month, supplier_debts, money_spent, left_to_pay, salaries_paid, propose_send_documents, propose_company_category, make_file, write_document]
 purchasing:
   model: smart
   first: fast
   effort: low
-  tools: [analyze_goods, agreed_prices, wrong_prices, price_changes, waybill_goods, current_order, order_suggestion, bazaar_purchases, waybills_month, propose_order_lines, propose_base_price]
+  tools: [analyze_goods, agreed_prices, wrong_prices, price_changes, waybill_goods, current_order, order_suggestion, bazaar_purchases, waybills_month, propose_order_lines, propose_base_price, make_file_goods, write_document]
 stock_kitchen:
   model: fast
   effort: low
-  tools: [analyze_goods, stock_levels, stock_item, stocktake_differences, goods_used, semi_finished, kitchen_plan, dish_cost, menu_margins, order_suggestion, propose_stock_minimum, propose_check_task, propose_order_lines]
+  tools: [analyze_goods, stock_levels, stock_item, stocktake_differences, goods_used, semi_finished, kitchen_plan, dish_cost, menu_margins, order_suggestion, propose_stock_minimum, propose_check_task, propose_order_lines, make_file_goods, write_document]
 delivery:
   model: fast
   effort: low
   statistics: finance
-  tools: [analyze_goods, app_costs, app_invoices, app_invoice, sales_between, compare_sales, propose_check_task]
+  tools: [analyze_goods, app_costs, app_invoices, app_invoice, sales_between, compare_sales, propose_check_task, make_file_goods, write_document]
 staff_tasks:
   model: fast
   effort: low
-  tools: [analyze_goods, shifts, attendance, tasks, salaries_paid, propose_task, propose_shift]
+  tools: [analyze_goods, shifts, attendance, tasks, salaries_paid, propose_task, propose_shift, make_file_goods, write_document]
 sales:
   model: fast
   effort: low
   statistics: finance
-  tools: [analyze_goods, sales_between, compare_sales, busy_hours, dishes_sold, write_offs, cancellations, propose_check_task]
+  tools: [analyze_goods, sales_between, compare_sales, busy_hours, dishes_sold, write_offs, cancellations, propose_check_task, make_file_goods, write_document]
 lawyer:
   model: smart
   first: fast
   effort: low
   company: true
   closing: lawyer
-  tools: [search_rules, contracts_list, contract_text]
+  tools: [search_rules, contracts_list, contract_text, write_document]
 marketing:
   model: smart
   first: fast
   effort: low
-  tools: [ratings, offer_cost, menu_margins, dish_cost, dishes_sold, stock_levels, campaign_budget, analyze_goods, propose_marketing_limit]
+  tools: [ratings, offer_cost, menu_margins, dish_cost, dishes_sold, stock_levels, campaign_budget, analyze_goods, propose_marketing_limit, make_file_goods, write_document]

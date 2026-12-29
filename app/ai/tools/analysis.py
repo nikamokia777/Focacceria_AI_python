@@ -35,6 +35,7 @@ from app.services.names import name_key, same_key
 from app.services.syrve_reports import WRITEOFF_KINDS
 
 SECONDS = 3  # for the query itself
+MOST_ROWS = 5000
 MOST_DAYS = 400
 DAY = r"^20\d\d-\d\d-\d\d$"
 NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -386,7 +387,7 @@ def tables_of(sql: str, role: str) -> tuple[list[Table], set[tuple[str, str]]]:
     return out, used
 
 
-def _run(sql: str, tables: list[Table], read: list[Read]) -> tuple[list[str], list[tuple], int]:
+def _run(sql: str, tables: list[Table], read: list[Read], most: int = ROWS) -> tuple[list[str], list[tuple], int]:
     con = _open(tables)
     try:
         for t, r in zip(tables, read, strict=True):
@@ -394,8 +395,8 @@ def _run(sql: str, tables: list[Table], read: list[Read]) -> tuple[list[str], li
                 con.executemany(f"INSERT INTO {t.name} VALUES ({','.join('?' * len(r.rows[0]))})", r.rows)
         _guard(con, set())
         cur = con.execute(sql)
-        rows = cur.fetchmany(5000)
-        return [c[0] for c in cur.description], rows[:ROWS], len(rows)
+        rows = cur.fetchmany(MOST_ROWS + 1)
+        return [c[0] for c in cur.description], rows[:most], len(rows)
     except (sqlite3.Error, sqlite3.Warning) as e:
         slow = "interrupted" in str(e)
         raise NotFound("the query took too long: make it simpler" if slow else f"the query can't be run: {e}. The tables: {_columns(tables)}") from None
@@ -447,7 +448,18 @@ def _days_of(env: Env, a: SqlArgs, tables: list[Table]) -> tuple[str, str]:
     return frm, to
 
 
-async def analyze(env: Env, a: SqlArgs, user) -> Result:
+@dataclass
+class Worked:
+    names: list[str]
+    rows: list[list]
+    total: int  # rows found, up to MOST_ROWS + 1
+    tables: list[Table]
+    period: tuple[str, str] | None
+    warnings: list[str]
+    numbers: set[str]  # of waybills and invoices
+
+
+async def work_out(env: Env, a: SqlArgs, user, most: int = ROWS) -> Worked:
     sql = a.sql.strip().rstrip(";").strip()
     tables, used = tables_of(sql, user.role)
     frm, to = _days_of(env, a, tables)
@@ -456,7 +468,7 @@ async def analyze(env: Env, a: SqlArgs, user) -> Result:
     for i, t in enumerate(tables):
         if (t.name, "channel") in used:
             read[i] = await only_known_channels(env, t, read[i], frm)
-    names, rows, n = await asyncio.to_thread(_run, sql, tables, read)
+    names, rows, n = await asyncio.to_thread(_run, sql, tables, read, most)
     rows = [[_cell(v) for v in r] for r in rows]
     names = [c if names.count(c) == 1 else f"{c} {i + 1}" for i, c in enumerate(names)]
     w = list(dict.fromkeys(x for r in read for x in r.warnings))
@@ -464,13 +476,18 @@ async def analyze(env: Env, a: SqlArgs, user) -> Result:
         w.append("Salaries in fixed costs are the sum the month is charged with, not what was paid. If the question is what was PAID, do not use this number: ask salaries_paid.")
     if empty := [t.name for t, r in zip(tables, read, strict=True) if not r.rows]:
         w.append(f"Nothing is known in these days in: {', '.join(empty)}. That is missing data, not zero.")
-    data = {"worked_out": a.what, "from_tables": [t.name for t in tables], "rows": [dict(zip(names, r, strict=True)) for r in rows], "rows_in_total": n, "truncated": n > len(rows)}
-    if not rows:
-        data["note"] = "no row fits the conditions"
     dated = any(t.days for t in tables)
     waybill = {t.name: next(i for i, c in enumerate(t.columns.split(", ")) if c.startswith(("waybill ", "invoice "))) for t in tables if " waybill TEXT" in t.columns or " invoice TEXT" in t.columns}
     known = {str(row[waybill[t.name]]) for t, r in zip(tables, read, strict=True) if t.name in waybill for row in r.rows}
-    return Result(data, (frm, to) if dated else None, warnings=w, facts=_facts(names, rows), nav_id=tables[0].nav_id, numbers=known)
+    return Worked(names, rows, n, tables, (frm, to) if dated else None, w, known)
+
+
+async def analyze(env: Env, a: SqlArgs, user) -> Result:
+    x = await work_out(env, a, user)
+    data = {"worked_out": a.what, "from_tables": [t.name for t in x.tables], "rows": [dict(zip(x.names, r, strict=True)) for r in x.rows], "rows_in_total": x.total, "truncated": x.total > len(x.rows)}
+    if not x.rows:
+        data["note"] = "no row fits the conditions"
+    return Result(data, x.period, warnings=x.warnings, facts=_facts(x.names, x.rows), nav_id=x.tables[0].nav_id, numbers=x.numbers)
 
 
 def _facts(names: list[str], rows: list[list]) -> list[tuple[str, str, str]]:

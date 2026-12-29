@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     AI_MODEL_FAST: str = "claude-haiku-5-5"  # chooses who answers, and writes simple answers
     AI_MODEL_SMART: str = "gemini-4-hydrogen"  # money, taxes, law, prices
     AI_MODEL_EMBED: str = "gemini-embedding-2"  # turns texts into vectors for the search by meaning
+    AI_MODEL_VOICE: str = "gemini-transcribe-1"  # a voice message → text
+    AI_MODEL_VOICE_BACKUP: str = "gemini-3.5-transcribe"  # when the first one doesn't answer
+    AI_MODEL_READ: str = "claude-opus-5-5"  # reads an attached photo or PDF: waybills, invoices, receipts, dishes, shelves
+    AI_MODEL_READ_BACKUP: str = "claude-sonnet-5-6"  # when the first one doesn't answer
     AI_DAILY_BUDGET_USD: float = 5  # at 80% the CEO sees a note, at 100% the models stop until tomorrow
     AI_MODEL_PHOTO: str = "gemini-3.5-flash-lite"  # reads the waybill number from a photo
     RSGE_SERVICE_USER: str = ""

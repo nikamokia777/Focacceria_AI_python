@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.ai import usage
 from app.ai.db import Usage
 from app.ai.graph import Route
+from app.ai import llm
 from app.ai.llm import ModelsDown, WrongModel
 from tests.ai.conftest import route
 
@@ -31,6 +32,15 @@ async def test_a_short_failure_is_tried_again(ai, script):
     r = await ai.ai.models.ask("fast", "test", ASK)
     assert (r.text, r.model, r.backup) == ("კარგი", FAST, False)
     assert len(script.calls) == 3
+
+
+async def test_after_a_long_wait_the_other_provider_answers_at_once(ai, script, monkeypatch):
+    """29 Dec 2026: Google hung, was asked again and again, and the 90 seconds of the question ended before the other model had a turn."""
+    monkeypatch.setattr(llm, "SLOW", -1)
+    script.answers = [failure(504), "კარგი", "ისევ"]
+    r = await ai.ai.models.ask("fast", "test", ASK)
+    assert (r.text, r.backup, len(script.calls)) == ("კარგი", True, 2)
+    assert (await ai.ai.models.ask("fast", "test", ASK)).backup and len(script.calls) == 3  # the slow one rests for a minute
 
 
 async def test_when_one_provider_is_down_the_other_answers_and_it_is_written_down(ai, script):

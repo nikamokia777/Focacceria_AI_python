@@ -2,7 +2,7 @@
 
 AiBase: chats, saved answers, costs, approvals. They work on PostgreSQL and on SQLite (tests).
 ai_documents and ai_chunks (texts with vectors) need PostgreSQL with pgvector; app/ai/rag uses them with plain SQL.
-All of them are made by Alembic (0004, 0005).
+All of them are made by Alembic (0004 – 0007).
 """
 
 from datetime import UTC, datetime
@@ -58,9 +58,35 @@ class Message(AiBase):
     thread_id: Mapped[str] = mapped_column(ForeignKey("ai_threads.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(10))  # user | assistant
     text: Mapped[str] = mapped_column(Text)
-    extra: Mapped[dict] = mapped_column(Json, default=dict)  # {places, sources, actions: [id]}
+    extra: Mapped[dict] = mapped_column(Json, default=dict)  # {places, sources, actions: [id], files: [what the panel shows]}
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1 or -1
     comment: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = _created()
+
+
+class File(AiBase):
+    """What a file for download holds (app/ai/files.py writes it as Excel, Word or PDF). Only for the person who asked; goes with its chat."""
+
+    __tablename__ = "ai_files"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[int] = mapped_column(Integer)
+    thread_id: Mapped[str | None] = mapped_column(ForeignKey("ai_threads.id", ondelete="CASCADE"), nullable=True, index=True)  # empty until the answer is kept
+    content: Mapped[dict] = mapped_column(Json)
+    created_at: Mapped[datetime] = _created()
+
+
+class Upload(AiBase):
+    """What was read from a photo, PDF or Excel the person attached (app/ai/uploads.py). The file itself is never kept. Goes with its chat."""
+
+    __tablename__ = "ai_uploads"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[int] = mapped_column(Integer)
+    thread_id: Mapped[str | None] = mapped_column(ForeignKey("ai_threads.id", ondelete="CASCADE"), nullable=True, index=True)  # empty until it is asked about
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(10))  # photo | pdf | excel | csv
+    reading: Mapped[dict] = mapped_column(Json)
     created_at: Mapped[datetime] = _created()
 
 

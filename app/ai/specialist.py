@@ -78,6 +78,7 @@ class Finding:
     text: str
     sources: list[dict] = field(default_factory=list)
     actions: list[dict] = field(default_factory=list)
+    files: list[dict] = field(default_factory=list)  # for the person to download
     backup: bool = False
     keep: bool = False  # everything was read and checked: may be saved as a finished answer
     refused: bool = False
@@ -157,6 +158,8 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
     laws, day = f.laws, today(env)
     past = True
 
+    made: dict[str, dict] = {}  # call → its file
+
     async def one(call: dict) -> ToolMessage:
         nonlocal past
         key = json.dumps([call["name"], call["args"]], sort_keys=True, ensure_ascii=False)
@@ -169,13 +172,19 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
             out = {"ok": False, "reason": "no more lookups for this question: answer with what you have and say what is missing"}
         elif odd := analysis.odd_numbers(str(call["args"].get("sql") or ""), question, day, *f.data, *(json.dumps(x, ensure_ascii=False) for x in seen.values()), *(m["text"] for m in talk)):
             out = {"ok": False, "reason": f"these numbers in the query come from nowhere: {', '.join(odd)}. Take them from a table, or leave them out"}
+        elif call["name"] == "write_document" and (odd := bad_in(f"{call['args'].get('title') or ''}\n{call['args'].get('text') or ''}", *(m["text"] for m in talk))):
+            out = {"ok": False, "reason": f"no file was made. These are not in the results: {', '.join(odd)}. Look them up first, or write the text without them." + (" An article, rate or deadline of a law needs the marker of its passage in the same line; the markers are taken out of the file." if laws else "")}
         else:
             seen[key] = {"ok": False, "reason": "asked twice at the same time: see the other result"}
             _tell("status", text_ka=tool.status[0], text_en=tool.status[1])
             out, r = await tools.call(env, tool, call["args"], user)
             seen[key] = out
+            if r and r.file:
+                made[call["id"]] = r.file
             if r and r.action:
                 f.actions.append(r.action)
+            elif r and r.file and not r.facts:  # a text of its own: nothing to point to
+                out.pop("source")
             elif r and r.passages:
                 for p, source, fact in zip(out["data"]["passages"], r.passages, r.facts, strict=True):
                     if not any(x["text"].endswith(p["text"]) for x in laws.values()):  # each passage is a source of its own
@@ -212,18 +221,21 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
                 line = None  # the rest waits for the correction
             else:
                 shown = shown or bool(whole.strip())
-                _tell("text", text=no_false_card(tidy(whole, len(f.sources)), f.actions) + "\n")
+                _tell("text", text=honest(whole) + "\n")
 
     def known() -> None:
-        f.data = [json.dumps(x, ensure_ascii=False) for x in seen.values() if "passages" not in x.get("data", {})] + [k for k in seen if not k.startswith(('["search_rules"', '["analyze'))]  # what the model typed into a query is no result
+        f.data = [json.dumps(x, ensure_ascii=False) for x in seen.values() if "passages" not in x.get("data", {})] + [k for k in seen if not k.startswith(('["search_rules"', '["analyze', '["make_file', '["write_document"'))]  # what the model typed into a query or a file is no result
 
     def with_marks(text: str) -> str:
         known()
         return marked(text, f, question, day)
 
-    def bad_in(text: str) -> list[str]:
+    def bad_in(text: str, *more: str) -> list[str]:
         known()
-        return problems(text, f, question, day)
+        return problems(text, f, "\n".join([question, *more]), day)
+
+    def honest(text: str) -> str:
+        return no_false_file(no_false_card(tidy(text, len(f.sources)), f.actions), f.files)
 
     try:
         for i in range(MODEL_CALLS):  # after a card is made there is nothing more to look up: it only has to be said
@@ -248,7 +260,9 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
                 await on_text(None)
             line = ""
             t.add(reply.model, reply.message, await asyncio.gather(*(one(c) for c in reply.message.tool_calls)))
-        text = with_marks(no_false_card(tidy(text, len(f.sources)), f.actions))
+            for x in [made.pop(c["id"]) for c in reply.message.tool_calls if c["id"] in made]:  # in the order they were asked for
+                f.files = [y for y in f.files if not same_file(y, x)] + [x]
+        text = with_marks(honest(text))
         bad = bad_in(text) if text else []
         odd = other_language(text, lang, question)
         if bad or odd:
@@ -257,7 +271,7 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
             t.say((f"The reply must be in {LANGUAGES[lang]}. " if odd else "") + ("These numbers are not in the results: " + ", ".join(bad) + ". " if bad else "") + "Write the whole reply again. Copy numbers exactly as they stand in the results; do not round, count or calculate. "
                   "Leave out what you can't copy. " + ("Every article, rate, limit and deadline of a law needs, in the same line, the marker of the passage it stands in. " if laws else "") + "Do not mention this correction.")
             reply = await models.ask(agent.model, agent.name, t.for_model, user_id=user.id, effort=agent.effort, max_tokens=6000, tools=schemas, last=True)
-            text = "" if reply.refused else with_marks(no_false_card(tidy(reply.text, len(f.sources)), f.actions))
+            text = "" if reply.refused else with_marks(honest(reply.text))
             bad = bad_in(text) or other_language(text, lang, question)
     except Exception as e:
         if not facts:
@@ -268,8 +282,8 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
     f.text = text if good else plain(facts, lang)
     if agent.closing and (laws or not f.actions):
         f.closing = _closing(env, agent, f, lang)
-    # not saved: something was missing, a card was made, or another model than usual answered
-    f.keep = good and bool(seen) and not f.actions and not f.backup and all(x["ok"] for x in seen.values())
+    # not saved: something was missing, a card or a file was made (they are one person's), or another model than usual answered
+    f.keep = good and bool(seen) and not f.actions and not f.files and not f.backup and all(x["ok"] for x in seen.values())
     f.seconds = 3600 if past and facts else 60
     return f
 
@@ -277,12 +291,30 @@ async def run(env: Env, models: Models, agent: Agent, *, question: str, lang: st
 CARD = re.compile(r"ბარათ\w*[^.!?\n]{0,60}(?:მზად|ელის|ელოდ|დასამტკიც|დამტკიც|დასტურ|დაადასტურ)|(?:მზად\w*|ელოდ\w*|ელის)\s+(?:დასამტკიცებლ|დამტკიცებ|დადასტურებ|დასტურ)|\b(?:waits|waiting) for (?:your |an? )?approval|\bcard (?:is|was|has been) (?:ready|made|prepared)", re.I)
 
 
+FILE = re.compile(r"ფაილ\w*[^.!?\n]{0,40}(?:მზად|ჩამოტვირთ)|(?:მზადაა|მზად არის|ჩამოტვირთ\w*)[^.!?\n]{0,40}ფაილ|\bfile (?:is|has been) (?:ready|made|prepared|created)|\bdownload (?:it|the file|button)", re.I)
+
+
+def _without(what: re.Pattern, text: str) -> str:
+    """The text without the sentences that say it."""
+    if not what.search(text):
+        return text
+    lines = [" ".join(x for x in re.split(r"(?<=[.!?])\s+", line) if not what.search(x)) for line in text.split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
 def no_false_card(text: str, actions: list) -> str:
     """No card was made: a sentence that says so is taken out."""
-    if actions or not CARD.search(text):
-        return text
-    lines = [" ".join(x for x in re.split(r"(?<=[.!?])\s+", line) if not CARD.search(x)) for line in text.split("\n")]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return text if actions else _without(CARD, text)
+
+
+def same_file(a: dict, b: dict) -> bool:
+    """The second is a corrected first: „ვალები 2026" and „ვალები 2026 (ხელფასების გარეშე)". The sales of October and of November are two files."""
+    x, y = (set(re.findall(r"\w+", f["title"].lower())) for f in (a, b))
+    return x <= y or y <= x
+
+
+def no_false_file(text: str, files: list) -> str:
+    return text if files else _without(FILE, text)
 
 
 def tidy(text: str, sources: int) -> str:
@@ -336,6 +368,7 @@ async def together(env: Env, models: Models, found: list[tuple[Agent, Finding]],
         f.laws |= {k + n: v for k, v in x.laws.items()}
         f.data += x.data
         f.actions += x.actions
+        f.files += x.files
         f.backup, f.closing, f.seconds = f.backup or x.backup, f.closing or x.closing, min(f.seconds, x.seconds)
     f.seconds = min(x.seconds for _, x in found)
     f.text = "\n\n".join(f"**{NAMES[a.name][lang == 'en']}**\n{t}" for (a, _), t in zip(found, texts, strict=True))
@@ -347,7 +380,7 @@ async def together(env: Env, models: Models, found: list[tuple[Agent, Finding]],
                                                    HumanMessage(f"Language of the reply: {LANGUAGES[lang]}\n\nQuestion:\n{question}\n\n{findings}")], user_id=user.id, max_tokens=3000)
     except (ModelsDown, NoBudget):
         return f
-    text = "" if reply.refused else marked(no_false_card(tidy(reply.text, len(f.sources)), f.actions), f, question, today(env))
+    text = "" if reply.refused else marked(no_false_file(no_false_card(tidy(reply.text, len(f.sources)), f.actions), f.files), f, question, today(env))
     if text and not problems(text, f, question, today(env)) and not other_language(text, lang, question):
         f.text = text
     return f

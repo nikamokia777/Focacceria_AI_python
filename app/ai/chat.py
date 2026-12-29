@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator
 
 from sqlalchemy import select, update
 
-from app.ai import actions, nav, usage
+from app.ai import actions, files, nav, uploads, usage
 from app.ai.db import Message, Thread, new_id, now, utc
 from app.ai.graph import fresh
 from app.core.clock import shifted_now, today, tz_offset
@@ -23,10 +23,10 @@ WHOLE_SECONDS = 90
 
 
 class Refused(Exception):
-    """code: empty · too_long · limit · busy"""
+    """code: empty · too_long · limit · busy · upload"""
 
 
-async def _count(env: Env, user_id: int) -> None:
+async def count(env: Env, user_id: int, what: str = "limit") -> None:
     """20 questions in 5 minutes for each person. Counted under the key's lock, so many at the same moment can't pass together."""
     allowed = []
 
@@ -38,7 +38,7 @@ async def _count(env: Env, user_id: int) -> None:
             times.append(at)
         return times
 
-    await env.kv.update(f"ai:limit:{user_id}", change, ttl=MINUTES * 60)
+    await env.kv.update(f"ai:{what}:{user_id}", change, ttl=MINUTES * 60)
     if not allowed:
         raise Refused("limit")
 
@@ -54,6 +54,13 @@ async def _own(env: Env, thread_id, user_id: int) -> Thread | None:
 async def prepare(env: Env, user, body: dict) -> dict:
     """Checks a question before the answer starts. → what ask() needs; raises Refused."""
     question = str(body.get("question") or "").strip()
+    att = body.get("upload") if isinstance(body.get("upload"), dict) else None
+    u = None
+    if att:  # what the person checked and corrected is what counts
+        u = await uploads.fix(env, user, att.get("id"), {k: v for k, v in att.items() if k != "id"})
+        if not u:
+            raise Refused("upload")
+        question = question or uploads.default_question(u.reading, "en" if body.get("lang") == "en" else "ka")
     if not question:
         raise Refused("empty")
     if len(question) > MAX_QUESTION:
@@ -72,18 +79,20 @@ async def prepare(env: Env, user, body: dict) -> dict:
     if not mine:
         raise Refused("busy")
     try:
-        await _count(env, user.id)
+        await count(env, user.id)
     except Refused:
         await env.kv.delete(f"ai:busy:{tid}")
         raise
     lang = nav.language(question, "en" if body.get("lang") == "en" else "ka")
-    return {"thread_id": tid, "question": question, "lang": lang, "tab": str(body.get("page") or "")[:40] + " " + str(body.get("tab") or "")[:40]}
+    return {"thread_id": tid, "question": question, "lang": lang, "tab": str(body.get("page") or "")[:40] + " " + str(body.get("tab") or "")[:40], "upload": u}
 
 
 async def ask(env: Env, user, q: dict) -> AsyncIterator[tuple[str, dict]]:
-    """The events of one answer: thread, status, text, replace, sources, navigate, note, then done or error."""
+    """The events of one answer: thread, status, text, replace, sources, action, file, navigate, note, then done or error."""
     tid, started = q["thread_id"], time.monotonic()
-    state = fresh(question=q["question"], lang=q["lang"], role=user.role, user_id=user.id, tab=q["tab"].strip(), today=today(env))
+    u = q.get("upload")
+    attached = {"attached": await uploads.for_question(env, u), "attached_about": uploads.about(u), "attached_agent": uploads.agent_for(u)} if u else {}
+    state = fresh(question=q["question"], lang=q["lang"], role=user.role, user_id=user.id, tab=q["tab"].strip(), today=today(env), **attached)
     config = {"configurable": {"thread_id": tid}, "recursion_limit": 12}
     try:
         yield "thread", {"id": tid}
@@ -109,7 +118,7 @@ async def ask(env: Env, user, q: dict) -> AsyncIterator[tuple[str, dict]]:
 
 
 async def _keep(env: Env, user, q: dict, answer: dict) -> str:
-    mid = new_id()
+    mid, made = new_id(), answer.get("files") or []
     async with env.db.sessions() as s, s.begin():
         if not await s.get(Thread, q["thread_id"]):
             s.add(Thread(id=q["thread_id"], user_id=user.id, title=q["question"][:200], updated_at=now()))
@@ -117,9 +126,14 @@ async def _keep(env: Env, user, q: dict, answer: dict) -> str:
         else:
             await s.execute(update(Thread).where(Thread.id == q["thread_id"]).values(updated_at=now()))
         at = now()
-        s.add(Message(thread_id=q["thread_id"], role="user", text=q["question"], extra={}, created_at=at))
+        u = q.get("upload")
+        s.add(Message(thread_id=q["thread_id"], role="user", text=q["question"], extra={"upload": uploads.summary(u)} if u else {}, created_at=at))
         s.add(Message(id=mid, thread_id=q["thread_id"], role="assistant", text=answer["text"], created_at=at.replace(microsecond=min(at.microsecond + 1, 999_999)),
-                      extra={"places": answer["places"], "sources": answer["sources"], **({"actions": answer["actions"]} if answer.get("actions") else {})}))
+                      extra={"places": answer["places"], "sources": answer["sources"], **({"actions": answer["actions"]} if answer.get("actions") else {}), **({"files": made} if made else {})}))
+        if made:
+            await files.keep(s, [f["id"] for f in made], user.id, q["thread_id"])
+        if u:
+            await uploads.keep(s, u.id, user.id, q["thread_id"])
     return mid
 
 
@@ -149,7 +163,7 @@ async def messages(env: Env, user, thread_id: str) -> list[dict] | None:
         more = dict(m.extra or {})
         if "actions" in more:  # the cards as they are now: approved ones show who approved
             more["actions"] = [cards[i] for i in more["actions"] if i in cards]
-        out.append({"role": m.role, "text": m.text} if m.role == "user" else {"role": m.role, "text": m.text, "id": m.id, "rated": m.rating, **more})
+        out.append({"role": m.role, "text": m.text, **({"upload": more["upload"]} if "upload" in more else {})} if m.role == "user" else {"role": m.role, "text": m.text, "id": m.id, "rated": m.rating, **more})
     return out
 
 

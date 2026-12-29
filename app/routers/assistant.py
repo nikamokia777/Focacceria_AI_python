@@ -8,14 +8,18 @@ GET    /api/assistant/nav                     → { items }            the place
 GET    /api/assistant/actions                 → { actions }          waiting for this person's decision
 POST   /api/assistant/actions/<id>/approve    → { action };  /reject the same. 409 { error, action } when somebody was first
 POST   /api/assistant/feedback                { message_id, value: 1 | -1, comment? }
+GET    /api/assistant/files/<id>/<kind>       → the file (excel, word, pdf), only for the person who asked for it
+POST   /api/assistant/voice?lang=             the recording itself → { text }, which the person checks before asking. The sound is not kept
+POST   /api/assistant/uploads?lang=&name=     a photo, PDF, Excel or CSV itself → what was read, for the person to check. The file is not kept
 GET    /api/assistant/usage                   → this month's cost, only for the CEO
 """
 
+import asyncio
 from contextlib import aclosing
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from app.core.deps import require_login
 from app.core.env import Env
@@ -127,6 +131,70 @@ async def feedback(request: Request, env: Env = Depends(enabled)):
     if not await chat.rate(env, request.state.user, b.get("message_id"), b.get("value"), b.get("comment")):
         raise ApiError("Not found", 404)
     return ok({"ok": True})
+
+
+@router.get("/files/{fid}/{kind}")
+async def file(fid: str, kind: str, request: Request, env: Env = Depends(enabled)):
+    from app.ai import files
+
+    content = await files.content_of(env, request.state.user, fid)
+    if not content or kind not in files.formats(content):
+        raise ApiError("Not found", 404)
+    f = await asyncio.to_thread(files.make, content, kind)
+    return Response(f.data, media_type=f.type, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+                                                        "Content-Disposition": f"attachment; filename=\"file.{files.EXT[kind]}\"; filename*=UTF-8''{quote(f.name, safe='')}"})
+
+
+HEARD = {"empty": 400, "type": 415, "silent": 422, "down": 503}
+
+
+@router.post("/voice")
+async def voice_(request: Request, env: Env = Depends(enabled)):
+    from app.ai import chat, usage, voice
+
+    user = request.state.user
+    try:
+        await chat.count(env, user.id, "voice")
+    except chat.Refused:
+        raise ApiError("limit", 429) from None
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > voice.MOST_BYTES:
+            raise ApiError("too_big", 413)
+    try:
+        return ok({"text": await voice.to_text(env, bytes(data), "en" if request.query_params.get("lang") == "en" else "ka", user.id)})
+    except voice.NotHeard as e:
+        raise ApiError(str(e), HEARD[str(e)]) from None
+    except usage.NoBudget:
+        raise ApiError("budget", 503) from None
+
+
+READ = {"empty": 400, "type": 415, "xls": 415, "too_big": 413, "pages": 413, "refused": 422, "down": 503}
+
+
+@router.post("/uploads")
+async def upload(request: Request, env: Env = Depends(enabled)):
+    from app.ai import chat, uploads, usage
+
+    user, q = request.state.user, request.query_params
+    try:
+        await chat.count(env, user.id, "upload")
+    except chat.Refused:
+        raise ApiError("limit", 429) from None
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > uploads.LARGEST:
+            raise ApiError("too_big", 413)
+    lang = "en" if q.get("lang") == "en" else "ka"
+    try:
+        kind, reading = await uploads.read(env, bytes(data), q.get("name") or "", lang, user.id)
+    except uploads.NotRead as e:
+        raise ApiError(str(e), READ[str(e)]) from None
+    except usage.NoBudget:
+        raise ApiError("budget", 503) from None
+    return ok(uploads.for_panel(await uploads.save(env, user, q.get("name") or "", kind, reading), lang))
 
 
 @router.get("/usage")

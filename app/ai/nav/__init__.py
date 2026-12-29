@@ -117,6 +117,17 @@ def asks_fact(question: str) -> bool:
     return not asks_place(question) and not asks_how(question) and not TO_DO.search(normal(question)) and ("?" in question or bool(VALUE.search(normal(question))))
 
 
+A_FILE = re.compile(r"\b(?:excel|xlsx?|word|docx?|pdf|ექსელ\w*|ვორდ\w*|პდფ\w*|ფაილ\w*|file|download|export|ჩამომ?ი?ტვირთ\w*|ჩამოვტვირთ\w*|ჩამომატვირთ\w*|გადმომიწერ\w*)")
+
+
+WHERE = re.compile(r"\b(?:სად\w*|საიდან|where)\b")
+
+
+def asks_file(question: str) -> bool:
+    """„ვალები Excel-ში": the file is wanted, not the way to the page's own button."""
+    return bool(A_FILE.search(normal(question))) and not WHERE.search(normal(question)) and not asks_how(question)
+
+
 def _grams(text: str) -> Counter:
     return Counter(g for w in text.split() for g in (f" {w} "[i : i + 3] for i in range(len(w))))
 

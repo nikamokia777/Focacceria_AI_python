@@ -22,6 +22,7 @@ from app.core.env import Env
 log = logging.getLogger("focacceria.ai")
 RETRIES = 2
 CALL_SECONDS = 40
+SLOW, REST = 15, 60  # seconds: a call that failed after so long isn't repeated, and that model is asked second for a minute
 Effort = Literal["low", "medium", "high"]
 OnText = Callable[[str | None], Awaitable[None]]  # a piece of the answer; None = forget the pieces so far, it starts again
 
@@ -87,19 +88,20 @@ def _short_failure(e: Exception) -> bool:
 class Models:
     def __init__(self, env: Env, make=make_chat, pause: float = 1.0):
         self.env, self.make, self.pause = env, make, pause
+        self.slow: dict[str, float] = {}  # model → until when the other one is asked first
 
     def _has_key(self, model: str) -> bool:
         s = self.env.settings
         return bool(s.ANTHROPIC_API_KEY if provider(model) == "anthropic" else s.GEMINI_API_KEY)
 
-    async def ask(self, kind: Literal["fast", "smart"], agent: str, messages: list[BaseMessage] | Callable[[str], list[BaseMessage]], *, user_id: int | None = None,
+    async def ask(self, kind: Literal["fast", "smart", "read"], agent: str, messages: list[BaseMessage] | Callable[[str], list[BaseMessage]], *, user_id: int | None = None,
                   schema: type[BaseModel] | None = None, effort: Effort = "low", max_tokens: int = 2000, on_text: OnText | None = None,
                   tools: list[dict] | None = None, last: bool = False) -> Reply:
         """agent: whose call it is, for the cost page. messages: a list, or a function that gives the list for a model's name.
         tools: what the model may ask for; last: now it must answer without them. Raises usage.NoBudget, ModelsDown or WrongModel."""
         s = self.env.settings
-        first, other = (s.AI_MODEL_FAST, s.AI_MODEL_SMART) if kind == "fast" else (s.AI_MODEL_SMART, s.AI_MODEL_FAST)
-        tries = [m for m in dict.fromkeys([first, other]) if self._has_key(m)]
+        first, other = {"fast": (s.AI_MODEL_FAST, s.AI_MODEL_SMART), "smart": (s.AI_MODEL_SMART, s.AI_MODEL_FAST), "read": (s.AI_MODEL_READ, s.AI_MODEL_READ_BACKUP)}[kind]
+        tries = sorted((m for m in dict.fromkeys([first, other]) if self._has_key(m)), key=lambda m: self.slow.get(m, 0) > time.monotonic())
         for model in tries:
             for attempt in range(RETRIES + 1):
                 await usage.check_budget(self.env)
@@ -116,6 +118,9 @@ class Models:
                         await on_text(None)
                     if _status(e) == 404:
                         raise WrongModel(model) from e
+                    if time.monotonic() - started > SLOW:
+                        self.slow[model] = time.monotonic() + REST
+                        break  # another long wait would leave no time for the other provider
                     if not _short_failure(e) or attempt == RETRIES:
                         break
                     await asyncio.sleep(self.pause * 2**attempt)
