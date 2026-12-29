@@ -222,7 +222,7 @@ const T = {
     loading_history: "იტვირთება ბანკის ისტორია…",
     err_tbc_test_keys: "ეს TBC-ის სატესტო გასაღებებია (developers.tbcbank.ge-დან) — რეალურ ანგარიშებზე არ მუშაობს. საჭიროა გასაღებები TBC ბიზნეს ინტერნეტბანკიდან: API ინტეგრაცია → ახალი ინტეგრაცია → უფლება „ტრანზაქციების ისტორიის და ამონაწერების ნახვა“. Client ID → TBC_CLIENT_ID, Client Secret → TBC_CLIENT_SECRET.",
     err_tbc_unknown_id: "TBC ამ Client ID-ს არ იცნობს (არც სვაპით). შექმენით ახალი ინტეგრაცია TBC ბიზნეს ინტერნეტბანკში (API ინტეგრაცია, SMS დადასტურებით) და ჩასვით ახალი Client ID და Secret Cloudflare-ში.",
-    err_tbc_bad_keys: "TBC გასაღებებს არ იღებს. შეამოწმეთ, რომ ინტეგრაცია აქტიურია და SMS-ით დადასტურებულია, დაკავშირებული მომხმარებელი აქტიურია და აქვს „ისტორიის ნახვის“ უფლება.",
+    err_tbc_bad_keys: "TBC გასაღებებს არ იღებს. შეამოწმეთ, რომ ინტეგრაცია აქტიურია და SMS-ით დადასტურებულია, დაკავშირებული მომხმარებელი აქტიურია და აქვს „ისტორიის ნახვის“ უფლება. სატესტო გასაღებები (developers.tbcbank.ge-დან) რეალურ ანგარიშებზე არ მუშაობს: საჭიროა გასაღებები TBC ბიზნეს ინტერნეტბანკიდან (API ინტეგრაცია → ახალი ინტეგრაცია).",
     err_tbc_down: "TBC-ის სერვერი ახლა არ პასუხობს — მოგვიანებით თავად სცდის.",
     note_tbc_swapped: "Client ID და Secret Cloudflare-ში ადგილებშია არეული — აპი ავტომატურად ასწორებს, მაგრამ სასურველია გაასწოროთ.",
     dt_debts: "ვალები",
@@ -517,7 +517,7 @@ const T = {
     loading_history: "Loading bank history…",
     err_tbc_test_keys: "These are TBC test keys (from developers.tbcbank.ge) — they never work on real accounts. You need keys from TBC Business Internet Banking: API Integration → new integration → permission “View transaction history and statements”. Client ID → TBC_CLIENT_ID, Client Secret → TBC_CLIENT_SECRET.",
     err_tbc_unknown_id: "TBC doesn't recognise this Client ID (also tried swapped). Create a new integration in TBC Business Internet Banking (API Integration, confirmed by SMS) and paste the new Client ID and Secret in Cloudflare.",
-    err_tbc_bad_keys: "TBC rejects these keys. Check that the integration is active and confirmed by SMS, and that the linked user is active and has the “view history” permission.",
+    err_tbc_bad_keys: "TBC rejects these keys. Check that the integration is active and confirmed by SMS, and that the linked user is active and has the “view history” permission. Test keys (from developers.tbcbank.ge) never work on real accounts: you need keys from TBC Business Internet Banking (API Integration → new integration).",
     err_tbc_down: "TBC's server isn't answering right now — the app will try again by itself.",
     note_tbc_swapped: "The Client ID and Secret are swapped in Cloudflare — the app fixes this automatically, but it's better to swap them back.",
     dt_debts: "Debts",
@@ -1947,7 +1947,7 @@ async function renderMonthly(view, demo) {
 // ── what Wolt / Glovo / Bolt keep (invoices.js reads the files, apps.js keeps the numbers) ──
 const APP_SRCS = ["wolt", "glovo", "bolt"];
 const APP_KINDS = ["takeaway", "delivery", "commission", "plus", "adds", "ads", "campfee", "credits", "refund", "platform", "other", "share"];
-const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const PDFJS = "/vendor/pdfjs-3.11.174/"; // our own copy (task 0.12); the fingerprints below are the published ones, checked when it was copied
 const PDFJS_SRI = ["sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e", "sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2"];
 
 async function loadApps(fresh = false) {

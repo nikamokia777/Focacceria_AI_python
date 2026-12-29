@@ -2915,7 +2915,7 @@ const isZero = n => Math.abs(num(n)) < 0.0005;
 const dmy = day => day ? String(day).slice(0, 10).split("-").reverse().join(".") : "";
 const stampStr = at => at ? dmy(at) + (at.slice(11, 16) && at.slice(11, 16) !== "00:00" ? " " + at.slice(11, 16) : "") : "";
 const shiftDay = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
-const XLSX_URL = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+const XLSX_URL = "/vendor/xlsx-0.20.3.full.min.js"; // our own copy (task 0.12): the pages load nothing from other sites
 let xlsxLoading = null;
 function loadXlsx() {
   if (window.XLSX) return Promise.resolve(window.XLSX);

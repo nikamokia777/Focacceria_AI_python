@@ -8,17 +8,12 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#dccdb7">
-  <script>
-    // Telegram links open /#history or /#mistakes — send those straight to PriceCheck.
-    if (location.hash && location.hash !== "#") location.replace("/pricecheck" + location.hash);
-  </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wdth,wght@62.5..100,400..800&display=swap" rel="stylesheet">
+  <script src="/redirect.js"></script>
+  <link rel="stylesheet" href="/vendor/fonts/noto-sans-georgian.css">
   <link rel="stylesheet" href="/dashboard/app.css">
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/assistant.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+  <script src="/vendor/xlsx-0.20.3.full.min.js" defer></script>
   <script src="/motion.js" defer></script>
   <script src="/dashboard/invoices.js" defer></script>
   <script src="/dashboard/salaries.js" defer></script>

@@ -42,7 +42,6 @@ BOG_TOKEN_URL = "https://account.bog.ge/auth/realms/bog/protocol/openid-connect/
 BOG_API_URL = "https://api.businessonline.ge/api"
 TBC_API_URL = "https://api.tbcbank.ge"
 TBC_LOGIN_KEY = "dash:bank:tbc-login"
-TBC_TEST_URL = "https://test-api.tbcbank.ge"
 
 _sync_lock = asyncio.Lock()  # the timer and the Debts page never sync at the same moment
 
@@ -339,11 +338,8 @@ async def tbc_login(env: Env, budget: dict) -> dict:
             break  # TBC unreachable / down
     if first and (first["status"] == 0 or first["status"] >= 500):
         raise RuntimeError(f"tbc_down|{first['status']}|{first['msg']}")
-    for v in variants[:2]:  # explain: are these TBC *test* keys?
-        budget["used"] += 1
-        r = await _try_token(env, TBC_TEST_URL + "/oauth/token", v["id"], v["secret"], "&scope=bab_accounts")
-        if r["ok"]:
-            raise RuntimeError("tbc_test_keys||")
+    # The real keys are never tried on TBC's test server to find out whether they are test keys (task 0.12):
+    # that would send them to a second place. The message for wrong keys says what test keys look like instead.
     m = ((first or {}).get("msg") or "").lower()
     if "clientid" in m or "client id" in m or "invalid client" in m:
         raise RuntimeError(f"tbc_unknown_id|{first['status']}|{first['msg']}")
