@@ -164,7 +164,7 @@ const T = {
     ap_reading: "ინვოისები იკითხება: {d} / {n}", ap_failed: "ვერ წავიკითხე ინვოისები: {n} — მათი დღეები დაახლოებით არის დათვლილი.", ap_load_failed: "აპების ხარჯი ვერ ჩაიტვირთა — მოგებას არ აკლდება",
     ap_bank_reading: "ბანკის ჩარიცხვები ჯერ იკითხება (წაკითხულია {d}-მდე).", ap_bank_unseen: "{a}: ამ აპის ჩარიცხვა დაკავშირებულ ანგარიშებზე არ ჩანს.", ap_wolt_share: "Wolt-ის წილი საერთო კამპანიებში მის ინვოისებში არ წერია, ამიტომ ვერ ჩანს; Bolt-ის წილი ჩანს.",
     monthly_note: "მოგება = შემოსავალი − საკვების თვითღირებულება (Syrve) − ჩამოწერები (გაფუჭებული, ვადაგასული და მარკეტინგი, თვითღირებულებით) − ფიქსირებული − ცვლადი ხარჯები − აპების ხარჯი (რასაც Wolt, Glovo და Bolt ინვოისებით გვაკავებს). თუ დღეს ინვოისი ჯერ არ აქვს, ითვლება ამ აპის საშუალო პროცენტით და ნიშნია „დაახლოებით“. ჩვენი ფასდაკლებები მეორედ არ აკლდება — Syrve-ს გაყიდვები უკვე ფასდაკლების შემდეგაა. ცვლადი ხარჯების „საქონელი“ აქ აღარ აკლდება — ის უკვე თვითღირებულებაშია. ფიქსირებული ხარჯი ყველა თვისთვის მიმდინარე სიიდან ითვლება. ხაზები, რომლებსაც თანამშრომელი აქვს მიბმული, იმ თვის ბანკის ხელფასით ითვლება; მიმდინარე თვე — დაახლოებით, გასული თვის მიხედვით.",
-    food_cost: "საკვების თვითღირებულება", after_debts: "ყველა ვალის გადახდის შემდეგ",
+    food_cost: "საკვების თვითღირებულება",
     cost_fallback: "Syrve-ს თვითღირებულება მიუწვდომელია — ნაცვლად ცვლადი ხარჯების „საქონელი“ აკლდება.",
     income_by_month: "შემოსავალი თვეების მიხედვით",
     total_owed: "სულ გადასახდელი", suppliers: "მომწოდებლები", supplier: "მომწოდებელი", owed: "გადასახდელი",
@@ -194,6 +194,10 @@ const T = {
     syrve_error: "Syrve-დან მონაცემები ვერ მივიღე", loading: "იტვირთება…",
     demo: "დემო რეჟიმი — ნიმუშის მონაცემები, არაფერი ინახება.",
     main: "მთავარი", app_name: "Focacceria", open: "გახსნა", profit_month: "მოგება ამ თვეში",
+    profit_so_far: "მოგება დღემდე", fx_days: "{d} / {n} დღე", expected_profit: "მოსალოდნელი მოგება თვის ბოლოს",
+    expected_how: "დაახლოებით: დღემდე გაყიდვების ტემპით, მთელი ფიქსირებული ხარჯით", supplier_debts: "მომწოდებლების ვალი",
+    debts_not_in_profit: "მოგებას არ აკლდება: საკვები უკვე ითვლება თვითღირებულებაში",
+    fx_by_day_note: "მიმდინარე თვეში ფიქსირებული ხარჯი დღეების მიხედვით ითვლება: მთელი თვის თანხა × გასული დღეები ÷ თვის დღეები. მოსალოდნელი მოგება: შემოსავალი, საკვები, ჩამოწერები და აპების ხარჯი იგივე ტემპით მთელ თვეზე, ცვლადი ხარჯი ჩაწერილის მიხედვით, ფიქსირებული მთლიანად.",
     expenses: "ხარჯები", left_to_pay_all: "სულ გადასასახდელი", debts_short: "ვალები", fixed_short: "ფიქს.",
     variable_short: "ცვლ.", avg_rating: "რეიტინგი", average: "საშუალო", vs_last_month: "წინა თვესთან",
     load_failed: "ვერ ჩაიტვირთა", unpaid_total: "გადაუხდელი", today: "დღეს",
@@ -455,7 +459,7 @@ const T = {
     ap_reading: "Reading invoices: {d} / {n}", ap_failed: "Invoices that couldn't be read: {n} — their days are estimated.", ap_load_failed: "App costs couldn't be loaded — not subtracted from profit",
     ap_bank_reading: "Bank transfers are still being read (done up to {d}).", ap_bank_unseen: "{a}: no transfer from this app is seen in the connected accounts.", ap_wolt_share: "Wolt's own share of joint campaigns isn't in its invoices, so it can't be shown; Bolt's is.",
     monthly_note: "Profit = income − food cost (Syrve cost price) − write-offs (spoiled, expired and marketing, at cost) − fixed − variable costs − app costs (what Wolt, Glovo and Bolt deduct by invoice). A day without an invoice yet is counted with that app's average percent and marked 'approx.'. Our own discounts are not subtracted again — Syrve's sales are already after them. 'Goods' in Variable costs is not subtracted again — it is already in the food cost. Fixed cost for every month uses the current fixed cost list. Lines with linked employees use that month's salaries from the bank; the current month is estimated from last month.",
-    food_cost: "Food cost", after_debts: "After paying all debts",
+    food_cost: "Food cost",
     cost_fallback: "Syrve's cost price isn't available — 'goods' from Variable costs is subtracted instead.",
     income_by_month: "Income by month",
     total_owed: "Total owed", suppliers: "Suppliers", supplier: "Supplier", owed: "Owed",
@@ -485,6 +489,10 @@ const T = {
     syrve_error: "Couldn't get data from Syrve", loading: "Loading…",
     demo: "Demo mode — sample data, nothing is saved.",
     main: "Main", app_name: "Focacceria", open: "Open", profit_month: "Profit this month",
+    profit_so_far: "Profit so far", fx_days: "{d} / {n} days", expected_profit: "Expected profit at month end",
+    expected_how: "approx.: at the pace of sales so far, with the whole fixed costs", supplier_debts: "Owed to suppliers",
+    debts_not_in_profit: "not taken off the profit: the food is already in the food cost",
+    fx_by_day_note: "In the running month fixed costs count by day: the month's amount × days so far ÷ days of the month. Expected profit: income, food cost, write-offs and app costs at the same pace for the whole month, variable costs as typed, fixed costs whole.",
     expenses: "expenses", left_to_pay_all: "Left to pay", debts_short: "debts", fixed_short: "fixed",
     variable_short: "variable", avg_rating: "Rating", average: "average", vs_last_month: "vs last month",
     load_failed: "Couldn't load", unpaid_total: "Unpaid", today: "Today",
@@ -1046,7 +1054,15 @@ const WO_KINDS = ["spoiled", "expired", "marketing"];
 // that food is already in the food cost and would otherwise count twice.
 // VAT is not taken off the profit; it is given beside it. Prices hold it already, so VAT on sales = income − income ÷ 1.18.
 // The VAT paid on purchases is not known here: this is not the VAT to pay.
-function monthProfit(m, fixedTotal, vr, apps = null) {
+// The month that is still running (today is in it): its fixed costs count by day, so the profit so far is not lowered by
+// rent that is not due yet; "expected" is the end of the month at the pace so far: income, food cost, write-offs and the
+// apps' costs × days of the month ÷ days so far, variable costs as typed, fixed costs whole. Finished months: day and expected are null.
+function monthDays(ym, today) {
+  if (!today || today.slice(0, 7) !== ym) return null;
+  const [y, mo] = ym.split("-").map(Number);
+  return { day: Number(today.slice(8, 10)), days: new Date(Date.UTC(y, mo, 0)).getUTCDate() };
+}
+function monthProfit(m, fixedTotal, vr, apps = null, today = null) {
   const inMonth = vr.entries.filter(e => (e.date || "").startsWith(m.month));
   const goods = inMonth.filter(e => e.type === "goods").reduce((a, e) => a + n(e.amount), 0);
   const other = inMonth.filter(e => e.type !== "goods").reduce((a, e) => a + n(e.amount), 0);
@@ -1055,9 +1071,11 @@ function monthProfit(m, fixedTotal, vr, apps = null) {
   const appsCost = apps ? apps.total.cost : 0;
   // without Syrve's cost the bought goods stand in for the food, and they already contain what was written off
   const writeoff = fromSyrve && m.writeoffs ? WO_KINDS.reduce((a, k) => a + n(m.writeoffs[k]), 0) : 0;
-  const profit = n(m.income) - food - writeoff - fixedTotal - (fromSyrve ? other : 0) - appsCost, vat = n(m.income) - n(m.income) / 1.18;
-  return { food, writeoff, woFailed: fromSyrve && !m.writeoffs, fromSyrve, fixed: fixedTotal, variable: fromSyrve ? other : 0, hasApps: !!apps && (apps.total.sales > 0 || appsCost > 0), appsCost, appsEst: apps ? apps.total.est : 0,
-    profit, vat, afterVat: profit - vat };
+  const run = monthDays(m.month, today), share = run ? run.day / run.days : 1, fixed = fixedTotal * share, variable = fromSyrve ? other : 0;
+  const profit = n(m.income) - food - writeoff - fixed - variable - appsCost, vat = n(m.income) - n(m.income) / 1.18;
+  const expected = run ? (n(m.income) - food - writeoff - appsCost) / share - variable - fixedTotal : null;
+  return { food, writeoff, woFailed: fromSyrve && !m.writeoffs, fromSyrve, fixed, fixedMonth: fixedTotal, day: run ? run.day : null, days: run ? run.days : null,
+    variable, hasApps: !!apps && (apps.total.sales > 0 || appsCost > 0), appsCost, appsEst: apps ? apps.total.est : 0, profit, vat, afterVat: profit - vat, expected };
 }
 
 // ====================== MAIN (overview at "/") ======================
@@ -1084,19 +1102,6 @@ async function renderMain(view, demo, fresh = false) {
   const months = ok(monthly) ? monthly.value.months : [];
   const cur = months[months.length - 1], prev = months[months.length - 2];
   const income = cur ? n(cur.income) : null;
-
-  // 1. Profit = income − food cost − write-offs − fixed − variable (this month); then what is left after all supplier debts
-  let profitBox;
-  if (income !== null && F && ok(vr) && D !== null) {
-    const P = monthProfit(cur, F.total, vr.value, ok(apps) ? appsMonth(apps.value, monthly.value, cur.month) : null);
-    const after = P.profit - D;
-    profitBox = `<div class="value num ${P.profit >= 0 ? "good" : "bad"}">${money(P.profit)}</div>
-      <div class="hint">${esc(t("income"))} ${money(income)} − ${esc(t("food_cost"))} ${money(P.food)}${P.writeoff ? ` − ${esc(t("writeoffs"))} ${money(P.writeoff)}` : ""} − ${esc(t("fixed_short"))} ${money(F.total)}${fxEst}${P.fromSyrve ? ` − ${esc(t("variable_short"))} ${money(P.variable)}` : ""}${P.hasApps ? ` − ${esc(t("apps_cost"))} ${money(P.appsCost)}${P.appsEst ? ` (${esc(t("ap_approx"))})` : ""}` : ""}</div>
-      ${ok(apps) ? "" : `<div class="hint bad-text">${esc(t("ap_load_failed"))}</div>`}
-      ${P.woFailed ? `<div class="hint bad-text">${esc(t("wo_load_failed"))}</div>` : ""}
-      ${P.fromSyrve ? "" : `<div class="hint">${esc(t("cost_fallback"))}</div>`}
-      <div class="hint">${esc(t("after_debts"))}: <b class="${after >= 0 ? "good" : "bad"}-text">${money(after)}</b> <span class="muted">(${esc(t("debts_short"))} ${money(D)})</span></div>`;
-  } else profitBox = failed([monthly, fx, vr, debts].find(r => !ok(r)) || {});
 
   // 2. Fixed costs
   const fixedBox = F ? `<div class="value num">${money(F.total)}</div><div class="hint">${esc(t("per_month"))}${fxEst} · ${esc(t("unpaid"))} ${money(F.unpaid)}</div>${salOk ? "" : `<div class="hint bad-text">${esc(t("sal_failed"))}</div>`}` : failed(fx);
@@ -1154,24 +1159,27 @@ async function renderMain(view, demo, fresh = false) {
   const tile = (tab, title, body, cls = "") => `<a class="tile press ${cls}" href="${DASH}${tab}" data-tab="${tab}"><span class="tile-h"><span class="tile-t">${esc(title)}</span>${GO}</span>${body}</a>`;
   const err = r => `<span class="fig">—</span><span class="soft bad-text">${esc(t("load_failed"))}${r && r.reason ? ": " + esc(r.reason.message) : ""}</span>`;
 
+  // the profit so far (fixed costs by day), the expected end of the month, and the supplier debts beside them, never taken off
   let profit;
-  if (income !== null && F && ok(vr) && D !== null) {
-    const P = monthProfit(cur, F.total, vr.value, ok(apps) ? appsMonth(apps.value, monthly.value, cur.month) : null), after = P.profit - D;
+  if (income !== null && F && ok(vr)) {
+    const P = monthProfit(cur, F.total, vr.value, ok(apps) ? appsMonth(apps.value, monthly.value, cur.month) : null, todayISO());
+    const run = P.day !== null, days = run ? t("fx_days").replace("{d}", P.day).replace("{n}", P.days) : "";
     const steps = [[t("income"), income, "monthly", "in"], [t("food_cost"), -P.food, "menu"]];
     if (P.writeoff) steps.push([t("writeoffs"), -P.writeoff, "live"]);
-    steps.push([t("tab_fixed"), -F.total, "fixed", "", F.est ? t("fx_approx") : ""]);
+    steps.push([t("tab_fixed"), -P.fixed, "fixed", "", [days, F.est ? t("fx_approx") : ""].filter(Boolean).join(", ")]);
     if (P.fromSyrve) steps.push([t("tab_variable"), -P.variable, "variable"]);
     if (P.hasApps) steps.push([t("apps_cost"), -P.appsCost, "monthly", "", P.appsEst ? t("ap_approx") : ""]);
     steps.push([S.lang === "ka" ? (P.profit < 0 ? "ზარალი" : "მოგება") : P.profit < 0 ? "Loss" : "Profit", P.profit, "monthly", P.profit < 0 ? "loss" : "plus"]);
     const top = Math.max(1, ...steps.map(x => Math.abs(x[1])));
-    profit = `<div class="pl"><h2>${esc(t("profit_month"))}</h2><span class="fig ${P.profit < 0 ? "loss" : ""}">${money(Math.round(P.profit))}</span>
+    profit = `<div class="pl"><h2>${esc(t(run ? "profit_so_far" : "profit_month"))}</h2><span class="fig ${P.profit < 0 ? "loss" : ""}">${money(Math.round(P.profit))}</span>
         <p class="soft">${esc(t("vat_after"))}<br><b>${money(Math.round(P.afterVat))}</b> (${esc(t("vat_word"))} ${money(Math.round(P.vat))})</p>
-        <p class="soft">${esc(t("after_debts"))}<br><b>${money(Math.round(after))}</b> (${esc(t("debts_short"))} ${money(D)})</p>
+        ${run ? `<p class="soft">${esc(t("expected_profit"))}<br><b>${money(Math.round(P.expected))}</b> (${esc(t("expected_how"))})</p>` : ""}
+        <p class="soft">${esc(t("supplier_debts"))}<br>${D !== null ? `<b>${money(D)}</b> (${esc(t("debts_not_in_profit"))})` : `<span class="bad-text">${esc(t("load_failed"))}</span>`}</p>
         ${ok(apps) ? "" : `<p class="soft">${esc(t("ap_load_failed"))}</p>`}${P.woFailed ? `<p class="soft">${esc(t("wo_load_failed"))}</p>` : ""}${P.fromSyrve ? "" : `<p class="soft">${esc(t("cost_fallback"))}</p>`}
         <a class="lbtn press" href="${DASH}monthly">${esc(t("tab_monthly"))} ${GO}</a></div>
       <div class="fall" style="--n:${steps.length}">${steps.map(([label, v, tab, cls = "", note = ""], i) => `<a href="${DASH}${tab}" class="${cls}" style="--i:${i}"><span class="ft"><i style="--b:${(Math.abs(v) / top * 100).toFixed(2)}%"></i></span>
         <span class="fc"><b>${money(Math.round(v))}</b><span class="fl">${esc(label)}${note ? ` (${esc(note)})` : ""}</span></span></a>`).join("")}</div>`;
-  } else profit = `<div class="pl"><h2>${esc(t("profit_month"))}</h2>${err([monthly, fx, vr, debts].find(r => !ok(r)))}</div>`;
+  } else profit = `<div class="pl"><h2>${esc(t("profit_month"))}</h2>${err([monthly, fx, vr].find(r => !ok(r)))}</div>`;
 
   const ch = cur && prev && prev.income ? Math.round((cur.income - prev.income) / prev.income * 100) : null;
   const live1 = ok(live) ? `<span class="fig">${money(live.value.total)}</span><span class="soft">${live.value.orders ? live.value.orders + " " + esc(t("orders").toLowerCase()) : esc(t("today"))}</span>` : err(live);
@@ -1872,18 +1880,22 @@ async function renderMonthly(view, demo) {
   const [r, fx, vr, apps, staff, sal] = await Promise.all([loadSyrve("monthly"), loadData("fixed"), loadData("variable"), loadApps().catch(e => ({ error: e.message })), loadData("staff"), loadSalaries()]);
   if (S.tab !== "monthly") return;
   const links = salLinks(staff, sal);
-  const rows = r.months.map(m => { const A = appsMonth(apps, r, m.month), F = fixedTotals(fx, links, m.month); return { ...m, A, fixedEst: F.est, ...monthProfit(m, F.total, vr, A) }; });
-  const cur = rows[rows.length - 1] || { income: 0, profit: 0 };
+  const today = todayISO();
+  const rows = r.months.map(m => { const A = appsMonth(apps, r, m.month), F = fixedTotals(fx, links, m.month); return { ...m, A, fixedEst: F.est, ...monthProfit(m, F.total, vr, A, today) }; });
+  const cur = rows[rows.length - 1] || { income: 0, profit: 0, day: null };
   const prev = rows[rows.length - 2] || { income: 0 };
   const change = prev.income ? Math.round((cur.income - prev.income) / prev.income * 100) : null;
   const approx = m => (m.appsEst ? ` <span class="ap-approx">${esc(t("ap_approx"))}</span>` : "");
+  const days = m => t("fx_days").replace("{d}", m.day).replace("{n}", m.days);
+  const run = cur.day !== null && cur.day !== undefined;
 
   view.dataset.moLoaded = "1";
   view.innerHTML = demo + head(t("tab_monthly"), t("monthly_sub"), `<button class="btn" id="moExport" data-assist="dashboard.monthly.export">${esc(t("export"))}</button>`) +
     `<div class="cards">
       ${card(t("this_month"), money(cur.income), cur.month ? esc(monthLabel(cur.month)) : "", "hero")}
       ${card(t("last_month"), money(prev.income), prev.month ? esc(monthLabel(prev.month)) + (change !== null ? ` · ${change >= 0 ? "+" : "−"}${Math.abs(change)}%` : "") : "")}
-      ${card(t("profit_this_month"), money(cur.profit), cur.appsEst || cur.fixedEst ? esc(t("ap_approx")) : "", cur.profit >= 0 ? "good" : "bad")}
+      ${card(t(run ? "profit_so_far" : "profit_this_month"), money(cur.profit), [run ? esc(t("fixed_short")) + " " + esc(days(cur)) : "", cur.appsEst || cur.fixedEst ? esc(t("ap_approx")) : ""].filter(Boolean).join(" · "), cur.profit >= 0 ? "good" : "bad")}
+      ${run ? card(t("expected_profit"), money(cur.expected), esc(t("ap_approx")), cur.expected >= 0 ? "good" : "bad") : ""}
       ${card(t("vat_sales"), money(cur.vat), esc(t("vat_inside")))}
       ${card(t("vat_after"), money(cur.afterVat), cur.appsEst || cur.fixedEst ? esc(t("ap_approx")) : "", cur.afterVat >= 0 ? "good" : "bad")}
     </div>
@@ -1893,9 +1905,9 @@ async function renderMonthly(view, demo) {
       <thead><tr><th>${esc(t("month"))}</th><th class="r">${esc(t("income"))}</th><th class="r">${esc(t("cash"))}</th><th class="r">${esc(t("card"))}</th><th class="r">${esc(t("food_cost"))}</th><th class="r">${esc(t("writeoffs"))}</th><th class="r">${esc(t("fixed"))}</th><th class="r">${esc(t("variable"))}</th><th class="r">${esc(t("apps_cost"))}</th><th class="r">${esc(t("profit"))}</th></tr></thead>
       <tbody>${rows.slice().reverse().map(m => `<tr class="mo-row" data-month="${m.month}">
         <td><button type="button" class="mo-open" aria-expanded="false"><span class="mo-arrow">▸</span> ${esc(monthLabel(m.month))}</button></td><td class="r num"><b>${money(m.income)}</b></td><td class="r num">${money(m.cash)}</td><td class="r num">${money(m.card)}</td>
-        <td class="r num">${money(m.food)}</td><td class="r num">${m.woFailed ? `<span class="muted">—</span>` : money(m.writeoff)}</td><td class="r num">${money(m.fixed)}${m.fixedEst ? ` <span class="ap-approx">${esc(t("fx_approx"))}</span>` : ""}</td><td class="r num">${money(m.variable)}</td>
+        <td class="r num">${money(m.food)}</td><td class="r num">${m.woFailed ? `<span class="muted">—</span>` : money(m.writeoff)}</td><td class="r num">${money(m.fixed)}${m.fixedEst ? ` <span class="ap-approx">${esc(t("fx_approx"))}</span>` : ""}${m.day !== null ? `<small class="mo-vat">${esc(days(m))}</small>` : ""}</td><td class="r num">${money(m.variable)}</td>
         <td class="r num">${m.hasApps ? money(m.appsCost) + approx(m) : `<span class="muted">—</span>`}</td>
-        <td class="r num"><b style="color:var(${m.profit >= 0 ? "--good" : "--bad"})">${money(m.profit)}</b><small class="mo-vat">${esc(t("vat_word"))} ${money(m.vat)}</small><small class="mo-vat">${esc(t("vat_after_short"))} <b style="color:var(${m.afterVat >= 0 ? "--good" : "--bad"})">${money(m.afterVat)}</b></small></td></tr>`).join("")}</tbody>
+        <td class="r num"><b style="color:var(${m.profit >= 0 ? "--good" : "--bad"})">${money(m.profit)}</b><small class="mo-vat">${esc(t("vat_word"))} ${money(m.vat)}</small><small class="mo-vat">${esc(t("vat_after_short"))} <b style="color:var(${m.afterVat >= 0 ? "--good" : "--bad"})">${money(m.afterVat)}</b></small>${m.expected !== null ? `<small class="mo-vat">${esc(t("expected_profit"))} ${money(m.expected)}</small>` : ""}</td></tr>`).join("")}</tbody>
     </table></div></div>
     <div id="moDetail"></div>
     <div class="panel"><div class="panel-head"><h3>${esc(t("income_by_month"))}</h3></div><div class="panel-body">
@@ -1904,7 +1916,8 @@ async function renderMonthly(view, demo) {
     ${r.costError ? `<p class="notice">${esc(t("cost_fallback"))}</p>` : ""}
     ${rows.some(m => m.woFailed) ? `<p class="notice">${esc(t("wo_load_failed"))}</p>` : ""}
     <p class="muted small">${esc(t("vat_note"))}</p>
-    <p class="muted small">${esc(t("monthly_note"))}</p>`;
+    <p class="muted small">${esc(t("monthly_note"))}</p>
+    <p class="muted small">${esc(t("fx_by_day_note"))}</p>`;
   wireChartHover(view);
   const open = (ym, scroll) => {
     S.moOpen = ym;
@@ -1922,8 +1935,9 @@ async function renderMonthly(view, demo) {
   $$(".mo-row", view).forEach(tr => tr.addEventListener("click", () => open(S.moOpen === tr.dataset.month ? "" : tr.dataset.month, true)));
   if (S.moOpen) open(S.moOpen, false);
   $("#moExport", view).addEventListener("click", () => {
-    const out = [[t("month"), t("income"), t("cash"), t("card"), t("food_cost"), t("writeoffs"), t("fixed"), t("variable"), t("apps_cost"), t("profit"), t("vat_sales"), t("vat_after"), ...APP_SRCS.flatMap(a => [`${t(a)}: ${t("ap_sales")}`, `${t(a)}: ${t("ap_cost")}`])]];
-    rows.forEach(m => out.push([monthLabel(m.month), m.income, m.cash, m.card, m.food, m.woFailed ? "" : m.writeoff, m.fixed, m.variable, m.hasApps ? m.appsCost : "", m.profit, +m.vat.toFixed(2), +m.afterVat.toFixed(2), ...APP_SRCS.flatMap(a => (m.A ? [m.A.apps[a].sales, m.A.apps[a].cost] : ["", ""]))]));
+    const out = [[t("month"), t("income"), t("cash"), t("card"), t("food_cost"), t("writeoffs"), t("fixed"), t("variable"), t("apps_cost"), t("profit"), t("vat_sales"), t("vat_after"), t("expected_profit"), ...APP_SRCS.flatMap(a => [`${t(a)}: ${t("ap_sales")}`, `${t(a)}: ${t("ap_cost")}`])]];
+    rows.forEach(m => out.push([monthLabel(m.month), m.income, m.cash, m.card, m.food, m.woFailed ? "" : m.writeoff, +m.fixed.toFixed(2), m.variable, m.hasApps ? m.appsCost : "", +m.profit.toFixed(2), +m.vat.toFixed(2), +m.afterVat.toFixed(2),
+      m.expected === null ? "" : +m.expected.toFixed(2), ...APP_SRCS.flatMap(a => (m.A ? [m.A.apps[a].sales, m.A.apps[a].cost] : ["", ""]))]));
     exportXlsx(`monthly-income.xlsx`, t("tab_monthly"), out);
   });
   if (apps.todo?.length && !S.appsTried) readAppDocs(() => { const b = $("#apStatus"); if (b) b.innerHTML = appsStatus(S.apps); })

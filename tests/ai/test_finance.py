@@ -159,7 +159,7 @@ async def test_the_profit_is_the_dashboards(shop):
     monthly = await shop.kv.get("dash:cache:monthly4", "json")
     items = (await shop.kv.get("apps:inv", "json"))["items"]
     d = await profit.load_months(shop)
-    common = {"now": today(shop)[:7], "monthly": monthly, "inv": [{**x["rec"], "id": i} for i, x in items.items()], "people": [],
+    common = {"now": today(shop)[:7], "today": today(shop), "monthly": monthly, "inv": [{**x["rec"], "id": i} for i, x in items.items()], "people": [],
               **{k: await shop.kv.get("dash:data:" + k, "json") for k in ("fixed", "variable", "staff")}}
     for m, js in zip(d["months"], page([{**common, "month": m["month"]} for m in d["months"]]), strict=True):
         assert differences({k: m[k] for k in js["profit"]}, js["profit"]) == [] and (m["apps"] is None) == (js["apps"] is None)

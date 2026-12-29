@@ -79,7 +79,8 @@ async def months(env, frm, to) -> Read:
     for m in mine:
         p, (y, mo) = money_tools._parts(m), map(int, m["month"].split("-"))
         done = m["month"] != d["now"]
-        out.append([m["month"], int(done), calendar.monthrange(y, mo)[1] if done else int(today(env)[8:]), *(p[k] for k in ("income", "food_cost", "write_offs", "fixed_costs", "variable_costs", "delivery_apps", "profit", "vat_on_sales", "profit_after_vat"))])
+        out.append([m["month"], int(done), calendar.monthrange(y, mo)[1] if done else int(today(env)[8:]), *(p[k] for k in ("income", "food_cost", "write_offs", "fixed_costs", "variable_costs", "delivery_apps", "profit", "vat_on_sales", "profit_after_vat",
+                                                                                                                     "fixed_costs_whole_month", "expected_profit_at_this_pace"))])
     return Read(out, w)
 
 
@@ -260,8 +261,9 @@ async def ratings(env, frm, to) -> Read:
 YEAR = 366
 STOCK, TYPED, BANK = buying.STOCK_KEYS, money_tools.TYPED, money_tools.BANK
 TABLES = {t.name: t for t in (
-    Table("months", "month TEXT, finished INTEGER, days INTEGER, income REAL, food_cost REAL, write_offs REAL, fixed_costs REAL, variable_costs REAL, app_costs REAL, profit REAL, vat_on_sales REAL, profit_after_vat REAL",
-          "one row a month, the last 12. finished = 0 for this month (days = days so far; its fixed costs are whole). income is all sales, the apps' too, with VAT. profit is before VAT; vat_on_sales is not the VAT to pay (the VAT on purchases is unknown)", months, "dashboard.monthly", depends=TYPED + BANK, days=YEAR),
+    Table("months", "month TEXT, finished INTEGER, days INTEGER, income REAL, food_cost REAL, write_offs REAL, fixed_costs REAL, variable_costs REAL, app_costs REAL, profit REAL, vat_on_sales REAL, profit_after_vat REAL, fixed_costs_whole_month REAL, expected_profit REAL",
+          "one row a month, the last 12. finished = 0 for this month (days = days so far; its fixed_costs count by day, fixed_costs_whole_month is the whole month; "
+          "expected_profit = the Dashboard's end of the month at this pace, empty for finished months). income is all sales, the apps' too, with VAT. profit is before VAT; vat_on_sales is not the VAT to pay (the VAT on purchases is unknown)", months, "dashboard.monthly", depends=TYPED + BANK, days=YEAR),
     Table("app_months", "month TEXT, app TEXT, sales REAL, cost REAL, estimated_cost REAL", "what the apps cost us; months before the first invoice are missing. For the apps' share of all sales, or their sales by month, use sales instead. cost = all they kept; estimated_cost = the part of cost without an invoice yet", app_months, "dashboard.monthly", "manager", delivery.KEYS, YEAR),
     Table("app_costs", "month TEXT, app TEXT, kind TEXT, amount REAL", "the invoiced part of the apps' cost by kind (commission, ads, refunds …)", app_costs, "dashboard.monthly", "manager", delivery.KEYS, YEAR),
     Table("app_invoices", "app TEXT, invoice TEXT, from_day TEXT, to_day TEXT, came TEXT, sales REAL, kept REAL, payout REAL", "one row an invoice of Wolt, Glovo or Bolt. kept = all its charges, payout = what they have to transfer to us",

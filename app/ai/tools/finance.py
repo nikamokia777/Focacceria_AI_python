@@ -34,7 +34,10 @@ PARTS = (("food_cost", "თვითღირებულება", "Food cost"
          ("variable_costs", "ცვალებადი ხარჯები", "Variable costs"), ("delivery_apps", "აპების საკომისიო", "Delivery apps' costs"))
 HOW = ("profit = income − food cost − write-offs − fixed costs − variable costs − what Wolt, Glovo and Bolt keep. Food cost is Syrve's cost price of what was sold. "
        "Money owed to suppliers is separate and is not part of the profit. The profit is before VAT, as in the Monthly tab. vat_on_sales = income − income ÷ 1.18 (prices hold the VAT); "
-       "profit_after_vat = profit − vat_on_sales. The VAT paid on purchases is not in the app: vat_on_sales is not the VAT to pay, and the real result may be better than profit_after_vat.")
+       "profit_after_vat = profit − vat_on_sales. The VAT paid on purchases is not in the app: vat_on_sales is not the VAT to pay, and the real result may be better than profit_after_vat. "
+       "In the month that is still running the fixed costs count by day (fixed_costs = fixed_costs_whole_month × days so far ÷ days of the month), as on the Dashboard, "
+       "and expected_profit_at_this_pace is the Dashboard's end of the month: income, food cost, write-offs and the apps' costs at the same pace, variable costs as typed, fixed costs whole. "
+       "month_forecast gives a closer estimate by weekday.")
 
 
 def line_name(c: dict) -> str:
@@ -49,14 +52,16 @@ class MonthArgs(Args):
 
 def _parts(m: dict) -> dict:
     return {"income": gel(m["income"]), "food_cost": gel(m["food"]), "write_offs": gel(m["writeoff"]), "fixed_costs": gel(m["fixed"]), "variable_costs": gel(m["variable"]),
-            "delivery_apps": gel(m["appsCost"]), "profit": gel(m["profit"]), "vat_on_sales": gel(m["vat"]), "profit_after_vat": gel(m["afterVat"])}
+            "delivery_apps": gel(m["appsCost"]), "profit": gel(m["profit"]), "vat_on_sales": gel(m["vat"]), "profit_after_vat": gel(m["afterVat"]),
+            "fixed_costs_whole_month": gel(m["fixedMonth"]), "expected_profit_at_this_pace": None if m["expected"] is None else gel(m["expected"])}
 
 
 def _warnings(d: dict, m: dict, day: str) -> list[str]:
     w = []
     if m["month"] == d["now"]:
         y, mo = map(int, m["month"].split("-"))
-        w.append(f"{m['month']} is unfinished: day {int(day[8:])} of {calendar.monthrange(y, mo)[1]}. Income, food cost and apps are so far; fixed costs are counted for the whole month.")
+        w.append(f"{m['month']} is unfinished: day {int(day[8:])} of {calendar.monthrange(y, mo)[1]}. Income, food cost and apps are so far; fixed costs count by day "
+                 f"({gel(m['fixed'])} of {gel(m['fixedMonth'])} GEL), as on the Dashboard.")
     if m["fixedEst"]:
         w.append(f"{m['month']}: salaries are partly an estimate, because not all of them are in the bank yet.")
     if m["appsEst"]:
@@ -86,6 +91,7 @@ async def month_profit(env: Env, a: MonthArgs, user) -> Result:
     lowers = sorted(({"name": ka, "name_en": en, "key": k, "amount": p[k], "percent_of_income": percent(p[k], inc)} for k, ka, en in PARTS), key=lambda x: -x["amount"])
     app = m["apps"]
     data = {"month": ym, "finished": ym != d["now"], "income": inc, "profit": p["profit"], "profit_percent_of_income": percent(p["profit"], inc), "vat_on_sales": p["vat_on_sales"], "profit_after_vat": p["profit_after_vat"], "what_lowers_it": lowers,
+            "fixed_costs_whole_month": p["fixed_costs_whole_month"], **({"days_so_far": m["day"], "days_of_the_month": m["days"], "expected_profit_at_this_pace": p["expected_profit_at_this_pace"]} if m["day"] else {}),
             "fixed_cost_lines": sorted(({"name": line_name(x["category"]), "amount": gel(x["amount"]), "estimate": x["est"]} for x in m["fixedLines"] if x["amount"]), key=lambda x: -x["amount"])[:15],
             "write_off_kinds": {WRITEOFFS[k]: gel(v) for k, v in (m.get("writeoffs") or {}).items() if v and k in WRITEOFFS},
             "delivery_app_costs": {s: {"sales": gel(x["sales"]), "cost": gel(x["cost"]), "percent_of_sales": percent(x["cost"], x["sales"])} for s, x in app["apps"].items() if x["sales"] or x["cost"]} if app else {},
@@ -110,6 +116,8 @@ async def month_profit(env: Env, a: MonthArgs, user) -> Result:
         warn += [w for w in _warnings(d, before, day) if w not in warn]
     facts = [("შემოსავალი", "Income", money(inc)), *((x["name"], x["name_en"], money(-x["amount"])) for x in lowers if x["amount"]), ("მოგება", "Profit", money(p["profit"])), ("დღგ გაყიდვებზე", "VAT on sales", money(p["vat_on_sales"])),
              ("მოგება დღგ-ს შემდეგ", "Profit after VAT", money(p["profit_after_vat"]))]
+    if m["day"]:
+        facts.append(("მოსალოდნელი მოგება თვის ბოლოს (შეფასება)", "Expected profit at month end (estimate)", money(p["expected_profit_at_this_pace"])))
     return Result(data, (ym + "-01", _month_end(ym, day)), local_time(env, d["readAt"]), warn, facts)
 
 
@@ -387,8 +395,8 @@ async def month_forecast(env: Env, a: NoArgs, user) -> Result:
     share = (m["food"] + m["writeoff"] + m["appsCost"]) / m["income"] if m["income"] else None
     p = _parts(m)
     data = {"estimate": True, "month": d["now"], "income_so_far": p["income"], "profit_so_far": p["profit"], "days_left_with_today": len(ahead), "expected_income_of_the_month": gel(income),
-            "expected_profit_of_the_month": gel(income * (1 - share) - m["fixed"] - m["variable"]) if share is not None else None,
-            "expected_profit_after_vat_on_sales": gel(income * (1 - share) - m["fixed"] - m["variable"] - (income - income / profit.VAT)) if share is not None else None,
+            "expected_profit_of_the_month": gel(income * (1 - share) - m["fixedMonth"] - m["variable"]) if share is not None else None,
+            "expected_profit_after_vat_on_sales": gel(income * (1 - share) - m["fixedMonth"] - m["variable"] - (income - income / profit.VAT)) if share is not None else None,
             "average_income_by_weekday": {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][k]: gel(v) for k, v in sorted(avg.items())}, "weeks_used": min(WEEKS, max(len(v) for v in per.values())),
             "method": f"Days left take the average income of the same weekday in the last {WEEKS} weeks. Food cost, write-offs and the apps' costs are taken at this month's share of income so far"
                       f"{f' ({percent(share, 1)} %)' if share is not None else ''}; fixed costs whole; variable costs as typed so far."}

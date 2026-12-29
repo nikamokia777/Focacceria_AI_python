@@ -25,7 +25,7 @@ def ours(c: dict) -> dict:
     m = next(x for x in c["monthly"]["months"] if x["month"] == c["month"])
     a = profit.apps_month(c["inv"], c["monthly"].get("apps"), c["month"]) if c["monthly"].get("apps") else None
     f = profit.fixed_totals(profit.fixed_lines(c["fixed"], profit.salary_links(c["staff"], c["people"]), c["month"], c["now"]))
-    return {"fixed": f, "variable": profit.variable_totals(c["variable"], c["month"]), "apps": a, "profit": profit.month_profit(m, f["total"], c["variable"], a)}
+    return {"fixed": f, "variable": profit.variable_totals(c["variable"], c["month"]), "apps": a, "profit": profit.month_profit(m, f["total"], c["variable"], a, c["today"])}
 
 
 def made_up(r: random.Random) -> dict:
@@ -72,7 +72,8 @@ def made_up(r: random.Random) -> dict:
     with_cost, with_wo = r.random() < 0.85, r.random() < 0.85
     rows = [{"month": m, "income": gel(60000), "cash": 0, "card": 0, "credit": 0, "shifts": 0, "cost": gel(20000) if with_cost else None,
              "writeoffs": {"spoiled": gel(300), "expired": gel(100), "marketing": gel(200)} if with_wo else None} for m in months]
-    return {"now": r.choice(months[-3:]), "month": r.choice(months), "monthly": {"months": rows, **({"apps": daily} if r.random() < 0.95 else {})},
+    now = r.choice(months[-3:])
+    return {"now": now, "today": f"{now}-{r.randint(1, 30):02d}", "month": r.choice(months[-4:] if r.random() < 0.5 else months), "monthly": {"months": rows, **({"apps": daily} if r.random() < 0.95 else {})},
             "fixed": fixed, "variable": variable, "staff": {"employees": emps}, "people": people, "inv": inv}
 
 
@@ -95,6 +96,19 @@ def test_equals_the_page(seed):
         got = [ours(c) for c in cases]
         assert any(g["fixed"]["est"] for g in got) and any(g["profit"]["woFailed"] for g in got) and any(not g["profit"]["fromSyrve"] for g in got)
         assert any(g["apps"] is None for g in got) and any(g["apps"] and g["apps"]["total"]["outside"] for g in got) and any(g["apps"] and g["apps"]["total"]["est"] for g in got)
+        assert any(g["profit"]["expected"] is not None for g in got) and any(g["profit"]["expected"] is None for g in got)  # running and finished months
+
+
+def test_running_month_counts_fixed_costs_by_day():
+    """Task 0.8, by hand: on day 10 of 31 a rent of 3,100 counts 1,000; the end of the month keeps the pace so far and the whole rent."""
+    m = {"month": "2026-12", "income": 10000, "cost": 3000, "writeoffs": {}}
+    var = {"entries": [{"date": "2026-12-05", "type": "repair", "amount": 200}]}
+    p = profit.month_profit(m, 3100, var, None, "2026-12-10")
+    assert (p["day"], p["days"], p["fixedMonth"]) == (10, 31, 3100) and p["fixed"] == pytest.approx(1000)
+    assert p["profit"] == pytest.approx(10000 - 3000 - 1000 - 200)  # 5,800 so far, not 3,700
+    assert p["expected"] == pytest.approx((10000 - 3000) * 31 / 10 - 200 - 3100)  # 18,400: the repair is not repeated, the rent is whole
+    done = profit.month_profit(m, 3100, var, None, "2027-01-03")  # the same month when it is over
+    assert done["fixed"] == 3100 and done["profit"] == 3700 and done["expected"] is None and done["day"] is None
 
 
 def test_vat_is_inside_the_price():

@@ -6,6 +6,8 @@ tests/test_profit.py runs the page's own JavaScript and this file on the same da
 
     profit = income − food cost − write-offs − fixed costs − variable costs − what the delivery apps keep
 
+In the month that is still running the fixed costs count by day, and the expected end of the month stands beside the profit (month_profit).
+
 VAT is not taken off either; it stands beside the profit. Prices hold it already: VAT on sales = income − income ÷ 1.18. What was paid as VAT on
 purchases is not known here, so this is not the VAT to pay.
 
@@ -13,6 +15,7 @@ Money owed to suppliers is NOT in the profit: the food is already counted when i
 """
 
 import asyncio
+import calendar
 import math
 import re
 from datetime import date, timedelta
@@ -262,9 +265,21 @@ def apps_month(inv: list, daily: dict | None, ym: str) -> dict | None:
 
 
 # ── the profit ───────────────────────────────────────────────────────────────
-def month_profit(m: dict, fixed_total: float, variable: dict, apps: dict | None = None) -> dict:
+def month_days(ym: str, today: str | None) -> tuple[int, int] | None:
+    """monthDays: (day of the month, days in the month) when today is in the month, else None (a finished month)."""
+    if not today or today[:7] != ym:
+        return None
+    y, mo = map(int, ym.split("-"))
+    return int(today[8:10]), calendar.monthrange(y, mo)[1]
+
+
+def month_profit(m: dict, fixed_total: float, variable: dict, apps: dict | None = None, today: str | None = None) -> dict:
     """monthProfit: m is one month of syrve_monthly(). Goods typed into Variable costs are left out when Syrve's food cost is known:
-    that food is in the food cost already."""
+    that food is in the food cost already.
+
+    The month that is still running counts its fixed costs by day (fixed = whole × day ÷ days), so the profit so far is not lowered
+    by rent that is not due yet. expected = the end of the month at the pace so far: income, food cost, write-offs and the apps'
+    costs × days ÷ day, variable costs as typed, fixed costs whole. Finished months: fixed whole, day, days and expected None."""
     mine = [e for e in variable.get("entries") or [] if (e.get("date") or "").startswith(m["month"])]
     goods = _sum(finite(e.get("amount")) for e in mine if e.get("type") == "goods")
     other = _sum(finite(e.get("amount")) for e in mine if e.get("type") != "goods")
@@ -273,11 +288,16 @@ def month_profit(m: dict, fixed_total: float, variable: dict, apps: dict | None 
     apps_cost = apps["total"]["cost"] if apps else 0
     writeoff = _sum(finite(m["writeoffs"].get(k)) for k in WO_KINDS) if from_syrve and m.get("writeoffs") else 0
     income = finite(m["income"])
-    profit, vat = income - food - writeoff - fixed_total - (other if from_syrve else 0) - apps_cost, income - income / VAT
-    return {"food": food, "writeoff": writeoff, "woFailed": from_syrve and not m.get("writeoffs"), "fromSyrve": from_syrve, "fixed": fixed_total,
-            "variable": other if from_syrve else 0, "hasApps": bool(apps) and (apps["total"]["sales"] > 0 or apps_cost > 0), "appsCost": apps_cost,
+    run = month_days(m["month"], today)
+    share = run[0] / run[1] if run else 1
+    fixed, var = fixed_total * share, other if from_syrve else 0
+    profit, vat = income - food - writeoff - fixed - var - apps_cost, income - income / VAT
+    expected = (income - food - writeoff - apps_cost) / share - var - fixed_total if run else None
+    return {"food": food, "writeoff": writeoff, "woFailed": from_syrve and not m.get("writeoffs"), "fromSyrve": from_syrve, "fixed": fixed,
+            "fixedMonth": fixed_total, "day": run[0] if run else None, "days": run[1] if run else None,
+            "variable": var, "hasApps": bool(apps) and (apps["total"]["sales"] > 0 or apps_cost > 0), "appsCost": apps_cost,
             "appsEst": apps["total"]["est"] if apps else 0,
-            "profit": profit, "vat": vat, "afterVat": profit - vat}
+            "profit": profit, "vat": vat, "afterVat": profit - vat, "expected": expected}
 
 
 async def load_months(env: Env) -> dict:
@@ -287,13 +307,14 @@ async def load_months(env: Env) -> dict:
         cached(env, "monthly4", 900, False, lambda: syrve_monthly(env)), build_apps(env, APPS_VERSION), build_salaries(env),
         env.kv.get("dash:data:fixed", "json"), env.kv.get("dash:data:variable", "json"), env.kv.get("dash:data:staff", "json"))
     fixed, variable = fixed if isinstance(fixed, dict) else {}, variable if isinstance(variable, dict) else {}
-    links, now = salary_links(staff if isinstance(staff, dict) else {}, sal["people"]), today(env)[:7]
+    day = today(env)
+    links, now = salary_links(staff if isinstance(staff, dict) else {}, sal["people"]), day[:7]
     months = []
     for m in monthly["months"]:
         a = apps_month(apps["inv"], monthly["apps"], m["month"]) if monthly.get("apps") else None
         lines = fixed_lines(fixed, links, m["month"], now)
         f = fixed_totals(lines)
-        months.append({**m, **month_profit(m, f["total"], variable, a), "fixedEst": f["est"], "fixedLines": lines, "apps": a,
+        months.append({**m, **month_profit(m, f["total"], variable, a, day), "fixedEst": f["est"], "fixedLines": lines, "apps": a,
                        "variableLines": [e for e in variable.get("entries") or [] if (e.get("date") or "").startswith(m["month"])]})
     return {"months": months, "now": now, "unread": len(apps["todo"]), "costError": monthly.get("costError") or "", "readAt": monthly.get("_at"),
             "salariesAt": sal.get("syncAt"), "fixed": fixed, "variable": variable, "links": links}
