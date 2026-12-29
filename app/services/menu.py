@@ -613,4 +613,6 @@ async def scheduled_menu_costs(env: Env) -> None:
     """Timer (every 15 minutes): read missing or old Syrve cost prices in the background."""
     base = await load_base(env, False)
     dish_ids = [pid for pid, p in base["products"].items() if p[1] in SELLABLE]
-    await menu_costs(env, base, dish_ids, CRON_BUDGET)
+    costs = await menu_costs(env, base, dish_ids, CRON_BUDGET)
+    if costs.error:  # Syrve did not answer: the job counts as failed, so the CEO is told (task 0.10); the text stays in the log
+        raise RuntimeError(f"Syrve cost prices: {costs.error}")

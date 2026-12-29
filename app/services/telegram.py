@@ -105,13 +105,28 @@ def esc(s) -> str:
     return ("" if s is None else js_str(s)).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+BOT_REFUSED = "dash:bot:group-refused"  # the staff group refused the bot's last message; alerts.watch tells the CEO (task 0.10)
+
+
 async def tg(env: Env, method: str, payload: dict) -> dict:
     res = await env.http.post(f"https://api.telegram.org/bot{env.settings.TELEGRAM_BOT_TOKEN}/{method}", json=payload)
     try:
         data = res.json()
     except ValueError:
         data = None
-    return data or {"ok": False, "description": f"HTTP {res.status_code}"}
+    data = data or {"ok": False, "description": f"HTTP {res.status_code}"}
+    if method.startswith("send") and env.settings.GROUP_CHAT_ID.strip() and str(payload.get("chat_id")) == env.settings.GROUP_CHAT_ID.strip():
+        await _note_group(env, bool(data.get("ok")))
+    return data
+
+
+async def _note_group(env: Env, ok: bool) -> None:
+    """Remembers whether the group takes the bot's messages; written only when that changes. Never stops a message."""
+    try:
+        if bool(await env.kv.get(BOT_REFUSED, "json")) == ok:
+            await (env.kv.delete(BOT_REFUSED) if ok else env.kv.put(BOT_REFUSED, {"at": now_iso()}))
+    except Exception:  # noqa: BLE001
+        log.warning("could not note whether the group took the message")
 
 
 def send(env: Env, chat_id, text: str, **extra):

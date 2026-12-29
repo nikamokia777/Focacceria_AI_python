@@ -197,3 +197,46 @@ async def test_0_10_nothing_is_sent_without_a_ceo_chat(env, monkeypatch):
 
     monkeypatch.setattr(alerts, "send", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sent")))
     assert await alerts.watch(env, {"bank sync": False}) == "off"
+
+
+async def test_0_10_a_group_that_refuses_the_bot_and_a_silent_syrve_are_told(make_env_with, monkeypatch):
+    from app.ai import alerts
+    from app.services import menu, telegram
+
+    group_takes = [False]
+
+    def telegram_api(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "api.telegram.org"
+        if group_takes[0]:
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
+        return httpx.Response(403, json={"ok": False, "error_code": 403, "description": "Forbidden: bot was kicked from the group chat"})
+
+    env = await make_env_with(telegram_api, CEO_CHAT_ID="77", TELEGRAM_BOT_TOKEN="t", GROUP_CHAT_ID="-100")
+    told = []
+
+    async def to_ceo(e, chat, text, **extra):
+        told.append(text)
+        return {"ok": True}
+
+    monkeypatch.setattr(alerts, "send", to_ceo)
+    assert not (await telegram.send(env, "-100", "ზედნადები")).get("ok")
+    await alerts.watch(env, {})
+    assert len(told) == 1 and "ჯგუფმა არ მიიღო" in told[0] and "kicked" not in told[0]
+    group_takes[0] = True
+    assert (await telegram.send(env, "-100", "ზედნადები")).get("ok")
+    await alerts.watch(env, {})
+    assert len(told) == 2 and "ბოტის შეტყობინებები ჯგუფში: შეფერხებული იყო" in told[1]
+
+    # Syrve does not give the cost prices: the 15-minute job fails, so it is told like any failed job
+    async def base(e, fresh):
+        return {"products": {"d1": ["პიცა", "DISH", "კგ", "", 10]}, "charts": {}}
+
+    async def costs(e, b, ids, budget):
+        return menu.Costs({"unit": {}, "dish": {}}, "Syrve login failed")
+
+    monkeypatch.setattr(menu, "load_base", base)
+    monkeypatch.setattr(menu, "menu_costs", costs)
+    with pytest.raises(RuntimeError, match="Syrve"):
+        await menu.scheduled_menu_costs(env)
+    await alerts.watch(env, {"menu costs": False})
+    assert len(told) == 3 and "კერძების თვითღირებულება (Syrve)" in told[2] and "login" not in told[2]

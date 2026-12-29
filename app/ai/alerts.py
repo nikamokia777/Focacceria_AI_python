@@ -19,7 +19,7 @@ from app.core.clock import shifted_now, today
 from app.core.env import Env
 from app.core.js import now_iso, rnd
 from app.services import apps, bank, docs, stock, waybills
-from app.services.telegram import ceo_chat_id, esc, send
+from app.services.telegram import BOT_REFUSED, ceo_chat_id, esc, send
 
 log = logging.getLogger("focacceria.jobs")
 KEY = "dash:alerts:morning"
@@ -32,13 +32,15 @@ T = {
     "ka": {"title": "დილის შეტყობინება", "low": "მარაგი იწურება", "debts": "ახალი ვალები", "prices": "ფასი შეთანხმებულზე მაღალია", "invoices": "აპების ინვოისები აკლია", "jobs": "ვერ შესრულდა",
            "min": "მინიმუმი", "waybills": "ზედნადები", "owed": "სულ ვალი", "more": "და კიდევ {}", "came": "მოვიდა, მაგრამ ვერ წავიკითხე", "sales": "გაყიდვები", "times": "ბოლო 24 საათში {}-ჯერ",
            "part": "ვერ შემოწმდა: {}", "bank": "ბანკის წაკითხვა ({})", "rsge": "rs.ge-ს წაკითხვა", "gmail": "Gmail-ის კავშირი გაწყდა: დაუკავშირეთ თავიდან, „დოკუმენტები“",
-           "stopped": "შეფერხება", "back": "აღდგა", "since": "შეფერხებული იყო {}-დან", "gmail_short": "Gmail-ის კავშირი"},
+           "stopped": "შეფერხება", "back": "აღდგა", "since": "შეფერხებული იყო {}-დან", "gmail_short": "Gmail-ის კავშირი",
+           "bot": "ბოტის შეტყობინება ჯგუფმა არ მიიღო (ბოტი ჯგუფიდან ამოღებულია ან მას უფლება აღარ აქვს)", "bot_short": "ბოტის შეტყობინებები ჯგუფში"},
     "en": {"title": "Morning message", "low": "Stock is running out", "debts": "New debts", "prices": "Price above the agreed one", "invoices": "Invoices of the apps are missing", "jobs": "Failed",
            "min": "minimum", "waybills": "waybills", "owed": "owed in total", "more": "and {} more", "came": "came, but could not be read", "sales": "sales", "times": "{} times in the last 24 hours",
            "part": "could not be checked: {}", "bank": "reading the bank ({})", "rsge": "reading rs.ge", "gmail": "Gmail is disconnected: connect it again in „Documents“",
-           "stopped": "Stopped working", "back": "Works again", "since": "down since {}", "gmail_short": "Gmail connection"},
+           "stopped": "Stopped working", "back": "Works again", "since": "down since {}", "gmail_short": "Gmail connection",
+           "bot": "The group did not take the bot's message (the bot was removed or lost its rights)", "bot_short": "The bot's messages to the group"},
 }
-JOB_NAMES = {"stock check": "მარაგის შემოწმება", "menu costs": "კერძების თვითღირებულება", "bank sync": "ბანკის წაკითხვა", "waybills sync": "ზედნადებების წაკითხვა", "docs sync": "დოკუმენტების წაკითხვა",
+JOB_NAMES = {"stock check": "მარაგის შემოწმება (Syrve)", "menu costs": "კერძების თვითღირებულება (Syrve)", "bank sync": "ბანკის წაკითხვა", "waybills sync": "ზედნადებების წაკითხვა", "docs sync": "დოკუმენტების წაკითხვა",
              "clean-up of expired data": "ძველი მონაცემების გასუფთავება", "morning message": "დილის შეტყობინება"}
 
 
@@ -189,6 +191,8 @@ async def _problems(env: Env, t: dict, ran: dict, old: dict) -> dict:
         now["rsge"] = t["rsge"]
     if (await env.kv.get(docs.AUTH_KEY, "json") or {}).get("broken"):
         now["gmail"] = t["gmail_short"]
+    if await env.kv.get(BOT_REFUSED, "json"):
+        now["bot"] = t["bot_short"]
     return now
 
 
@@ -203,7 +207,7 @@ async def watch(env: Env, ran: dict) -> str:
         now = await _problems(env, t, ran, old)
         stamp, state, out = shifted_now(env).strftime("%d.%m %H:%M"), dict(old), "nothing"
         if new := [k for k in now if k not in old]:
-            lines = [t["gmail"] if k == "gmail" else now[k] for k in new]
+            lines = [t[k] if k in ("gmail", "bot") else now[k] for k in new]
             if (await send(env, chat, f"<b>{t['stopped']}</b> · {stamp}\n" + "\n".join(f"• {esc(x)}" for x in lines))).get("ok"):
                 state |= {k: {"since": stamp, "label": now[k]} for k in new}
                 out = "sent"
