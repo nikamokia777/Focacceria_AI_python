@@ -3,15 +3,19 @@
 Plain Python rules, no model. It tells only what is new since the last message: goods that fell to their minimum, new unpaid waybills,
 prices above the agreed ones, invoices of Wolt, Glovo and Bolt that should have come, jobs that failed. Nothing new = no message.
 It reads through the same services as the pages and changes nothing but its own memory (KEY), which is written only after Telegram took the message.
+
+Task 0.10, watch(): after every timer run, one message when something stops working and one when it works again (so within 15 minutes),
+nothing while it stays the same. Its memory (DOWN) is also written only after Telegram took the message, so a refused one is tried again.
 """
 
+import asyncio
 import logging
 
 from app.ai.tools import NotFound, money
 from app.ai.tools import delivery
 from app.ai.tools import finance as money_tools
 from app.ai.tools import purchasing as buying
-from app.core.clock import today
+from app.core.clock import shifted_now, today
 from app.core.env import Env
 from app.core.js import now_iso, rnd
 from app.services import apps, bank, docs, stock, waybills
@@ -20,16 +24,19 @@ from app.services.telegram import ceo_chat_id, esc, send
 log = logging.getLogger("focacceria.jobs")
 KEY = "dash:alerts:morning"
 JOBS = "dash:jobs:failed"
+DOWN = "dash:alerts:down"  # what does not work now: {key: {"since": "dd.mm HH:MM", "label": ...}}
 MOST = 8  # lines in one part
 RECENT = 14  # days: an older waybill is no news
 
 T = {
     "ka": {"title": "დილის შეტყობინება", "low": "მარაგი იწურება", "debts": "ახალი ვალები", "prices": "ფასი შეთანხმებულზე მაღალია", "invoices": "აპების ინვოისები აკლია", "jobs": "ვერ შესრულდა",
            "min": "მინიმუმი", "waybills": "ზედნადები", "owed": "სულ ვალი", "more": "და კიდევ {}", "came": "მოვიდა, მაგრამ ვერ წავიკითხე", "sales": "გაყიდვები", "times": "ბოლო 24 საათში {}-ჯერ",
-           "part": "ვერ შემოწმდა: {}", "bank": "ბანკის წაკითხვა ({})", "rsge": "rs.ge-ს წაკითხვა", "gmail": "Gmail-ის კავშირი გაწყდა: დაუკავშირეთ თავიდან, „დოკუმენტები“"},
+           "part": "ვერ შემოწმდა: {}", "bank": "ბანკის წაკითხვა ({})", "rsge": "rs.ge-ს წაკითხვა", "gmail": "Gmail-ის კავშირი გაწყდა: დაუკავშირეთ თავიდან, „დოკუმენტები“",
+           "stopped": "შეფერხება", "back": "აღდგა", "since": "შეფერხებული იყო {}-დან", "gmail_short": "Gmail-ის კავშირი"},
     "en": {"title": "Morning message", "low": "Stock is running out", "debts": "New debts", "prices": "Price above the agreed one", "invoices": "Invoices of the apps are missing", "jobs": "Failed",
            "min": "minimum", "waybills": "waybills", "owed": "owed in total", "more": "and {} more", "came": "came, but could not be read", "sales": "sales", "times": "{} times in the last 24 hours",
-           "part": "could not be checked: {}", "bank": "reading the bank ({})", "rsge": "reading rs.ge", "gmail": "Gmail is disconnected: connect it again in „Documents“"},
+           "part": "could not be checked: {}", "bank": "reading the bank ({})", "rsge": "reading rs.ge", "gmail": "Gmail is disconnected: connect it again in „Documents“",
+           "stopped": "Stopped working", "back": "Works again", "since": "down since {}", "gmail_short": "Gmail connection"},
 }
 JOB_NAMES = {"stock check": "მარაგის შემოწმება", "menu costs": "კერძების თვითღირებულება", "bank sync": "ბანკის წაკითხვა", "waybills sync": "ზედნადებების წაკითხვა", "docs sync": "დოკუმენტების წაკითხვა",
              "clean-up of expired data": "ძველი მონაცემების გასუფთავება", "morning message": "დილის შეტყობინება"}
@@ -163,3 +170,48 @@ async def job_failed(env: Env, name: str) -> None:
         return d
 
     await env.kv.update(JOBS, change)
+
+
+# ── task 0.10: an alert when something stops, and when it works again ────────
+_watch_lock = asyncio.Lock()  # the 15-minute and the hourly timer may finish at the same moment
+
+
+async def _problems(env: Env, t: dict, ran: dict, old: dict) -> dict:
+    """→ {key: label} of what does not work now. A job that did not run this time stays as it was."""
+    ka = t is T["ka"]
+    now = {k: v["label"] for k, v in old.items() if k.startswith("job:") and k[4:] not in ran}
+    now |= {f"job:{n}": JOB_NAMES.get(n, n) if ka else n for n, ok in ran.items() if not ok}
+    if any(bank.bank_configured(env).values()):  # a bank that answers with an error: the job itself still ends well
+        for k in (await bank.load_bank_state(env))["errors"]:
+            name = k.split(":")[0]  # "bog:<account>" → "bog": the account number is never shown
+            now[f"bank:{name}"] = t["bank"].format(name.upper())
+    if (await waybills.load_waybills(env))["error"]:
+        now["rsge"] = t["rsge"]
+    if (await env.kv.get(docs.AUTH_KEY, "json") or {}).get("broken"):
+        now["gmail"] = t["gmail_short"]
+    return now
+
+
+async def watch(env: Env, ran: dict) -> str:
+    """ran = {job name: it ended well}. → sent · nothing · off. Only names and times are told, never an error's text."""
+    chat = await ceo_chat_id(env)
+    if not chat or not env.settings.TELEGRAM_BOT_TOKEN:
+        return "off"
+    t = T["en" if env.settings.BOT_LANG == "en" else "ka"]
+    async with _watch_lock:
+        old = await env.kv.get(DOWN, "json") or {}
+        now = await _problems(env, t, ran, old)
+        stamp, state, out = shifted_now(env).strftime("%d.%m %H:%M"), dict(old), "nothing"
+        if new := [k for k in now if k not in old]:
+            lines = [t["gmail"] if k == "gmail" else now[k] for k in new]
+            if (await send(env, chat, f"<b>{t['stopped']}</b> · {stamp}\n" + "\n".join(f"• {esc(x)}" for x in lines))).get("ok"):
+                state |= {k: {"since": stamp, "label": now[k]} for k in new}
+                out = "sent"
+        if back := [k for k in old if k not in now]:
+            lines = [f"{esc(old[k]['label'])}: {t['since'].format(old[k]['since'])}" for k in back]
+            if (await send(env, chat, f"<b>{t['back']}</b> · {stamp}\n" + "\n".join(f"• {x}" for x in lines))).get("ok"):
+                state = {k: v for k, v in state.items() if k not in back}
+                out = "sent"
+        if state != old:
+            await env.kv.put(DOWN, state)
+    return out

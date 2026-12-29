@@ -2,6 +2,7 @@
 
 0.7: when Syrve's sales are missing, MyStorage is incomplete and no correction may be saved from it.
 0.12: the real TBC keys are sent only to TBC's real address; the pages load nothing from other sites.
+0.10: the CEO is told at once when something stops working, and once when it works again.
 """
 
 import re
@@ -132,3 +133,67 @@ def test_0_12_the_copied_libraries_are_unchanged():
     fonts = re.findall(r"url\((noto-sans-georgian/[^)]+\.woff2)\)", css)
     assert len(fonts) == 7 and all((WEB / "vendor" / "fonts" / f).stat().st_size > 1000 for f in fonts)
 
+
+
+# ── 0.10 ─────────────────────────────────────────────────────────────────────
+async def test_0_10_one_message_when_it_stops_and_one_when_it_works_again(env, monkeypatch):
+    from app.ai import alerts
+    from app.jobs import scheduler
+    from app.services import docs, waybills
+
+    env.settings.CEO_CHAT_ID, env.settings.TELEGRAM_BOT_TOKEN = "77", "t"
+    sent, telegram_works, bank_works = [], [True], [False]
+
+    async def send(e, chat, text, **extra):
+        if telegram_works[0]:
+            sent.append((chat, text))
+        return {"ok": telegram_works[0]}
+
+    async def bank_sync(e):
+        if not bank_works[0]:
+            raise RuntimeError("password=secret")
+
+    async def nothing(e):
+        return None
+
+    monkeypatch.setattr(alerts, "send", send)
+    monkeypatch.setattr(bank, "scheduled_bank_sync", bank_sync)
+    monkeypatch.setattr(waybills, "scheduled_waybills", nothing)
+
+    # Telegram refuses the first alert: it is tried again on the next run
+    telegram_works[0] = False
+    await scheduler.every_15_minutes(env)
+    assert sent == [] and await env.kv.get(alerts.DOWN, "json") is None
+    telegram_works[0] = True
+    await scheduler.every_15_minutes(env)
+    assert len(sent) == 1 and sent[0][0] == "77"
+    assert "შეფერხება" in sent[0][1] and "ბანკის წაკითხვა" in sent[0][1] and "secret" not in sent[0][1]
+
+    # still broken: nothing more; the hourly timer does not clear a 15-minute job
+    await scheduler.every_15_minutes(env)
+    monkeypatch.setattr(docs, "scheduled_docs", nothing)
+    await scheduler.hourly(env)
+    assert len(sent) == 1
+
+    # works again: one message, with since when it was down
+    bank_works[0] = True
+    await scheduler.every_15_minutes(env)
+    assert len(sent) == 2 and "აღდგა" in sent[1][1] and "ბანკის წაკითხვა: შეფერხებული იყო" in sent[1][1]
+    await scheduler.every_15_minutes(env)
+    assert len(sent) == 2 and await env.kv.get(alerts.DOWN, "json") == {}
+
+    # a source that fails without the job failing (Gmail disconnected) is told too, once each way
+    await env.kv.put(docs.AUTH_KEY, {"broken": True})
+    await scheduler.every_15_minutes(env)
+    await scheduler.every_15_minutes(env)
+    assert len(sent) == 3 and "Gmail-ის კავშირი გაწყდა" in sent[2][1]
+    await env.kv.put(docs.AUTH_KEY, {"refresh": "", "broken": False})
+    await scheduler.every_15_minutes(env)
+    assert len(sent) == 4 and "Gmail-ის კავშირი: შეფერხებული იყო" in sent[3][1]
+
+
+async def test_0_10_nothing_is_sent_without_a_ceo_chat(env, monkeypatch):
+    from app.ai import alerts
+
+    monkeypatch.setattr(alerts, "send", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sent")))
+    assert await alerts.watch(env, {"bank sync": False}) == "off"
