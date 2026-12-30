@@ -13,6 +13,7 @@ unchanged.
 | `react-dom-18.2.0.production.min.js` | ReactDOM 18.2.0 (PriceCheck) | cdnjs | cdnjs sha512 |
 | `pdfjs-3.11.174/pdf.min.js`, `pdf.worker.min.js` | pdf.js 3.11.174 (reading app invoices) | cdnjs | cdnjs sha512, and the sha384 already in `web/dashboard/app.js` |
 | `fonts/noto-sans-georgian.css` + 7 `.woff2` | Noto Sans Georgian (variable, 400–800) | Google Fonts | the CSS points only at the local files |
+| `fonts/montserrat.css` + 5 `.woff2` | Montserrat (variable, 400–800; Latin letters and figures in the 2026 look, copied 30 Dec 2026) | Google Fonts | the CSS points only at the local files |
 
 The Dashboard and the Storage page now use the same SheetJS (0.20.3; the Dashboard had 0.18.5).
 

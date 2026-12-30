@@ -132,6 +132,10 @@ def test_0_12_the_copied_libraries_are_unchanged():
     css = (WEB / "vendor" / "fonts" / "noto-sans-georgian.css").read_text(encoding="utf-8")
     fonts = re.findall(r"url\((noto-sans-georgian/[^)]+\.woff2)\)", css)
     assert len(fonts) == 7 and all((WEB / "vendor" / "fonts" / f).stat().st_size > 1000 for f in fonts)
+    css = (WEB / "vendor" / "fonts" / "montserrat.css").read_text(encoding="utf-8")  # the 2026 look's figures
+    fonts = re.findall(r"url\((montserrat/[^)]+\.woff2)\)", css)
+    assert len(fonts) == 5 and all((WEB / "vendor" / "fonts" / f).read_bytes()[:4] == b"wOF2" for f in fonts)
+    assert "://" not in css
 
 
 
