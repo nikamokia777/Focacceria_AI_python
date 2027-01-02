@@ -108,6 +108,8 @@ async def test_bank_sync_with_fake_bog(make_env_with):
             {"EntryId": "3", "EntryDate": "2026-12-03T00:00:00", "EntryAmountDebit": 499,
              "EntryComment": "გადახდა - თანხა: GEL 499; MCC: 5732; ობიექტი: SHOP; თარიღი: 02/12/2026 19:21:13; ბარათის ნომერი: 55832*******3094"},
         ]
+        frm, to = request.url.path.split("/")[-2:]  # like the real bank, only the asked period (a sync can span 2 months)
+        records = [x for x in records if frm <= x["EntryDate"][:10] <= to]
         return httpx.Response(200, json={"Id": 7, "Count": len(records), "Records": records})
 
     env = await make_env_with(bog, BOG_CLIENT_ID="id", BOG_CLIENT_SECRET="secret", TZ_OFFSET="4")
