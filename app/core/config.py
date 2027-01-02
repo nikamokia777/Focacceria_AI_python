@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     AI_MODEL_PHOTO: str = "gemini-3.5-flash-lite"  # reads the waybill number from a photo
     RSGE_SERVICE_USER: str = ""
     RSGE_SERVICE_PASSWORD: str = ""
+    # rs.ge refuses addresses outside Georgia: a Georgian proxy (e.g. socks5://172.18.0.1:18080) for rs.ge requests only
+    RSGE_PROXY: str = ""
     COMPANY_TIN: str = ""
     SYRVE_URL: str = ""
     SYRVE_LOGIN: str = ""

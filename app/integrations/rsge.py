@@ -7,6 +7,8 @@ Classic ASP.NET SOAP 1.1 (namespace http://tempuri.org/). Every call carries the
 import re
 from dataclasses import dataclass, field
 
+import httpx
+
 from app.core.env import Env
 from app.core.js import js_str, parse_float
 
@@ -132,9 +134,23 @@ def _credentials(env: Env) -> tuple[str, str]:
     return su, sp
 
 
+_via: dict[str, httpx.AsyncClient] = {}
+
+
+def rsge_http(env: Env) -> httpx.AsyncClient:
+    """rs.ge refuses addresses outside Georgia. With RSGE_PROXY set, only rs.ge requests go through that Georgian address."""
+    proxy = env.settings.RSGE_PROXY
+    if not proxy:
+        return env.http
+    client = _via.get(proxy)
+    if client is None or client.is_closed:
+        client = _via[proxy] = httpx.AsyncClient(proxy=proxy, timeout=httpx.Timeout(60.0, connect=15.0), follow_redirects=True)
+    return client
+
+
 async def soap_call(env: Env, method: str, params: list) -> Node:
     su, sp = _credentials(env)
-    res = await env.http.post(RSGE_ENDPOINT, content=build_envelope(method, [("su", su), ("sp", sp), *params]).encode("utf-8"),
+    res = await rsge_http(env).post(RSGE_ENDPOINT, content=build_envelope(method, [("su", su), ("sp", sp), *params]).encode("utf-8"),
                               headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": f'"{NS}{method}"'})
     raw = res.text
     doc = parse_xml(raw)
